@@ -1301,6 +1301,12 @@ class GitHubPageTests(unittest.TestCase):
         self.assertIn('field.name = "manifest"', post)
         self.assertIn("form.submit()", post)
 
+    def test_the_connect_card_follows_a_save(self) -> None:
+        """A save under Use an existing App updates the Connect card on the same page, with no reload."""
+        page = (MODEL.parent / "GitHubPage.tsx").read_text(encoding="utf-8")
+        self.assertIn("<Connect data={view} />", page)
+        self.assertIn("onSaved={setView}", page)
+
 
 class ArrangeTests(unittest.TestCase):
     """Rule 35b: on Home each top goal on a Priority shows a number. A goal is dragged between numbered goals, into a goal, beside a sub-goal, or to No priority."""

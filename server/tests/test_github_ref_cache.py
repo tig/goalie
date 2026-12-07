@@ -150,6 +150,31 @@ class GitHubRefCacheTests(unittest.TestCase, PushTests):
         self.assertEqual(refused.status, 401, refused.body)
         self.assertIsNone(self.cached(REPO, 206))
 
+    def test_a_deleted_or_transferred_issue_leaves_the_cache(self) -> None:
+        """The issue is no longer at that address, so GOALIE does not keep showing it as it was."""
+        with self.server() as (proc, port, _headers):
+            for number, action in ((208, "deleted"), (209, "transferred")):
+                self.deliver(proc, port, issue_notice(number, "Here a moment"), "issues")
+                self.assertIsNotNone(self.cached(REPO, number))
+                gone = self.deliver(proc, port, issue_notice(number, "Here a moment", action=action), "issues")
+                self.assertEqual(gone.status, 200, gone.body)
+                self.assertIsNone(self.cached(REPO, number), action)
+
+    def test_a_read_older_than_the_stored_ref_still_counts_as_fresh(self) -> None:
+        """GitHub's issue read can carry an earlier updated_at than a pull request notice. The newer row stays, and the read still counts, so the next read uses the cache."""
+        self.github.issue = {**self.github.issue, "title": "From the read", "updated_at": EARLY}
+        with self.server() as (proc, port, headers):
+            self.deliver(proc, port, issue_notice(72, "From the notice", updated=LATE), "issues")
+            db = sqlite3.connect(self.store.path)
+            db.execute("UPDATE github_ref SET fetched_at = fetched_at - 301000")
+            db.commit()
+            db.close()
+            first = self.ref(proc, port, headers, ISSUE)
+            second = self.ref(proc, port, headers, ISSUE)
+        self.assertEqual(json.loads(first.body)["title"], "From the notice")
+        self.assertEqual(json.loads(second.body)["title"], "From the notice")
+        self.assertEqual(len(self.reads_of(72)), 1, self.github.calls)
+
     def test_a_second_read_uses_the_cache(self) -> None:
         with self.server() as (proc, port, headers):
             first = self.ref(proc, port, headers, ISSUE)

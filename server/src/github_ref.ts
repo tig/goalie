@@ -3,7 +3,7 @@ import type { GitHubRef } from "./api.ts";
 
 /**
  * What GitHub last said about one issue or pull request in scope (issue #109).
- * github_ref is not an entity and not an Event. A signed notice or a read fills it. A push to an issue drops it.
+ * github_ref is not an entity and not an Event. A signed notice or a read fills it. A push to an issue, or a notice that it was deleted or transferred, drops it.
  * The key is the repository, without case, and the number. An issue and a pull request share GitHub's numbers.
  */
 
@@ -38,15 +38,16 @@ export function refFromPull(body: unknown): Read | undefined {
   return { ref: { title: base.title, state: base.state, kind: "pull", merged: body.merged === true, draft: base.draft }, updatedAt: base.updatedAt };
 }
 
-/** Store a read. A row whose updated_at is later than this one stays. */
+/** Store a read. A row whose updated_at is later than this one stays, and counts as read now, so the next read does not ask GitHub again. */
 export function rememberRef(db: DatabaseSync, repo: string, number: number, read: Read, now = Date.now()): void {
   const { ref, updatedAt } = read;
-  db.prepare(
+  const stored = db.prepare(
     `INSERT INTO github_ref (repo, number, kind, title, state, merged, draft, updated_at, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (repo, number) DO UPDATE SET kind = excluded.kind, title = excluded.title, state = excluded.state, merged = excluded.merged,
        draft = excluded.draft, updated_at = excluded.updated_at, fetched_at = excluded.fetched_at
      WHERE excluded.updated_at IS NULL OR github_ref.updated_at IS NULL OR excluded.updated_at >= github_ref.updated_at`,
   ).run(repo.toLowerCase(), number, ref.kind, ref.title, ref.state, ref.merged ? 1 : 0, ref.draft ? 1 : 0, updatedAt, now);
+  if (stored.changes === 0) db.prepare("UPDATE github_ref SET fetched_at = ? WHERE repo = ? AND number = ?").run(now, repo.toLowerCase(), number);
 }
 
 /** The stored ref when it is younger than REF_FRESH_MS. */
@@ -72,6 +73,11 @@ export function rememberNotice(db: DatabaseSync, event: string | undefined, payl
   if (typeof repo !== "string" || !inScope(repo)) return;
   const body = event === "issues" ? payload.issue : event === "pull_request" ? payload.pull_request : undefined;
   if (!isObject(body) || !Number.isInteger(body.number) || (body.number as number) < 1) return;
+  // A deleted or transferred issue is no longer at this address.
+  if (event === "issues" && (payload.action === "deleted" || payload.action === "transferred")) {
+    db.prepare("DELETE FROM github_ref WHERE repo = ? AND number = ?").run(repo.toLowerCase(), body.number as number);
+    return;
+  }
   const read = event === "issues" ? refFromIssue(body) : refFromPull(body);
   if (read !== undefined) rememberRef(db, repo, body.number as number, read);
 }

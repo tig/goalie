@@ -147,8 +147,8 @@ class GitHubSetupTests(unittest.TestCase, PushTests):
         self.assertEqual(good, (302, f"{WEB}/apps/goalie-example/installations/new"))
         self.assertNotIn("POST /app-manifests/old/conversions", self.github.calls)
 
-    def save_app(self, proc: Any, port: int, headers: dict[str, str], app_id: str) -> Reply:
-        body = {"appId": app_id, "installationId": "", "publicUrl": PUBLIC, "privateKey": ""}
+    def save_app(self, proc: Any, port: int, headers: dict[str, str], app_id: str, key: str = "") -> Reply:
+        body = {"appId": app_id, "installationId": "", "publicUrl": PUBLIC, "privateKey": key}
         return post(proc, port, "/api/github/status", body, {**headers, "Origin": ORIGIN, "Host": "localhost:4000"})
 
     def test_another_app_drops_the_first_apps_secret_and_name(self) -> None:
@@ -159,7 +159,7 @@ class GitHubSetupTests(unittest.TestCase, PushTests):
         with self.server({"GOALIE_GITHUB_WEBHOOK_SECRET": "process-secret"}) as (proc, port, tig, _chelsea):
             state = parse_qs(urlparse(json.loads(self.start_setup(proc, port, tig).body)["action"]).query)["state"][0]
             self.created(port, tig, state)
-            saved = self.save_app(proc, port, tig, "999")
+            saved = self.save_app(proc, port, tig, "999", self.key)
             reply = post(proc, port, "/api/github/webhook", body, {"X-GitHub-Event": "issues", "X-Hub-Signature-256": process})
         self.assertEqual(saved.status, 200, saved.body)
         stored = self.config()
@@ -179,6 +179,60 @@ class GitHubSetupTests(unittest.TestCase, PushTests):
         stored = self.config()
         assert stored is not None
         self.assertEqual((stored["webhook_secret"], stored["app_slug"]), (SECRET, "goalie-example"))
+
+    def test_another_app_with_no_new_key_is_refused(self) -> None:
+        """The stored key is the first App's. Another app id with a blank key would sign every request with the wrong key, so the save is refused and nothing changes."""
+        self.github.conversions["code-1"] = self.app_answer()
+        with self.server() as (proc, port, tig, _chelsea):
+            state = parse_qs(urlparse(json.loads(self.start_setup(proc, port, tig).body)["action"]).query)["state"][0]
+            self.created(port, tig, state)
+            saved = self.save_app(proc, port, tig, "999")
+        self.assertEqual(saved.status, 400, saved.body)
+        self.assertIn("Paste the new App's private key", json.loads(saved.body)["reason"])
+        stored = self.config()
+        assert stored is not None
+        self.assertEqual((stored["app_id"], stored["app_slug"]), ("4242", "goalie-example"))
+
+    def test_a_manual_save_clears_the_setup_error(self) -> None:
+        """A failed Create says why. Setting GitHub up by hand afterwards leaves no old error on the page."""
+        with self.server() as (proc, port, tig, _chelsea):
+            self.start_setup(proc, port, tig)
+            self.created(port, tig, "f" * 48)
+            before = json.loads(get(proc, port, "/api/github/status", tig).body)
+            saved = self.save_app(proc, port, tig, "77", self.key)
+            after = json.loads(get(proc, port, "/api/github/status", tig).body)
+        self.assertIsNotNone(before["setupError"])
+        self.assertEqual(saved.status, 200, saved.body)
+        self.assertIsNone(after["setupError"])
+
+    def test_a_setup_error_does_not_show_once_installed(self) -> None:
+        """A stray return after the App is installed changes nothing, so the page does not show its error under Connected."""
+        self.github.conversions["code-1"] = self.app_answer()
+        self.github.installations["555"] = {"id": 555, "app_id": 4242}
+        with self.server() as (proc, port, tig, _chelsea):
+            state = parse_qs(urlparse(json.loads(self.start_setup(proc, port, tig).body)["action"]).query)["state"][0]
+            self.created(port, tig, state)
+            raw_get(port, "/github/installed?installation_id=555", tig)
+            self.created(port, tig, state)
+            view = json.loads(get(proc, port, "/api/github/status", tig).body)
+        self.assertTrue(view["configured"], view)
+        self.assertIsNone(view["setupError"])
+
+    def test_a_setup_body_over_the_limit_is_refused(self) -> None:
+        with self.server() as (proc, port, tig, _chelsea):
+            reply = self.start_setup(proc, port, tig, {"org": "", "publicUrl": PUBLIC, "pad": "x" * (300 * 1024)})
+        self.assertEqual(reply.status, 413, reply.body)
+
+    def test_a_private_ipv6_public_url_is_refused_here(self) -> None:
+        """Unique local, link-local, unspecified, and IPv4-mapped private addresses are private too. A global IPv6 address is not."""
+        hosts = ["http://[fd00::1]", "http://[fc12:3456::1]:3100", "http://[fe80::1]", "http://[::]", "http://[::ffff:10.0.0.1]", "http://[::ffff:127.0.0.1]:3100", "http://[::ffff:192.168.1.9]"]
+        with self.server() as (proc, port, tig, _chelsea):
+            replies = [self.start_setup(proc, port, tig, {"org": "", "publicUrl": url}) for url in hosts]
+            public = self.start_setup(proc, port, tig, {"org": "", "publicUrl": "http://[2606:4700::1111]"})
+        for url, reply in zip(hosts, replies):
+            self.assertEqual(reply.status, 400, (url, reply.body))
+            self.assertIn("GitHub cannot reach", json.loads(reply.body)["reason"], url)
+        self.assertEqual(public.status, 200, public.body)
 
     def test_an_organization_gets_its_own_address(self) -> None:
         with self.server() as (proc, port, tig, _chelsea):

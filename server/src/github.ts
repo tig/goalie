@@ -319,6 +319,9 @@ export function saveGitHubSettings(db: DatabaseSync, body: unknown): { ok: true 
   if (publicUrl === "bad") return { ok: false, reason: "The public URL must be an http or https URL." };
   const privateKey = cleanKey(row.privateKey);
   if (privateKey === "bad") return { ok: false, reason: "The private key must be a PEM private key." };
+  // The stored key belongs to the stored App. Another App signed with it fails every request.
+  const stored = db.prepare("SELECT app_id, private_key FROM github_config WHERE id = 'config'").get() as { app_id: string | null; private_key: string | null } | undefined;
+  if (privateKey === "keep" && appId !== null && stored?.private_key && stored.app_id !== null && stored.app_id !== appId) return { ok: false, reason: "This is another App. Paste the new App's private key." };
   db.prepare(
     `INSERT INTO github_config (id, app_id, installation_id, public_url, private_key) VALUES ('config', ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET app_id = excluded.app_id, installation_id = excluded.installation_id, public_url = excluded.public_url,
@@ -569,7 +572,8 @@ export async function readGitHubRef(db: DatabaseSync, goalId: string, url: strin
     const got = refFromIssue(found.body);
     if (got === undefined) return { status: 200, body: { error: refused(found.status, `GET ${path}`, found.body) } };
     rememberRef(db, named, Number(number), got);
-    return { status: 200, body: got.ref };
+    // A newer row from a notice stays, so answer what is stored.
+    return { status: 200, body: freshRef(db, named, Number(number)) ?? got.ref };
   } catch {
     return { status: 200, body: { error: "GitHub could not be reached." } };
   }

@@ -9,7 +9,7 @@ import type { ActorRef, ApiError, CommandsResponse, FormOptions, GitHubRefRespon
 import { runCommands } from "./commands.ts";
 import { drainGitHub, githubRepos, githubView, readGitHubRef, reposFromSettings, saveGitHubSettings, searchGitHub } from "./github.ts";
 import { receiveGitHubWebhook } from "./github_notice.ts";
-import { finishCreate, finishInstall, startSetup } from "./github_setup.ts";
+import { endSetup, finishCreate, finishInstall, startSetup } from "./github_setup.ts";
 import { goalEvents, goalPage } from "./goalpage.ts";
 import { eventStream } from "./live.ts";
 import { myGoalsView, searchGoals } from "./mygoals.ts";
@@ -152,15 +152,20 @@ export function createApp(db: DatabaseSync, issuers: Issuer[], webDist: string =
     await next();
   };
   // Create GitHub App (issue #109). The browser posts the manifest to GitHub, and GitHub sends it back to the two pages below.
-  app.post("/api/github/setup", sameOriginJson, async (c) => {
-    if (c.get("actor").id !== goalieOwner(db)) return refuse(c, 403, "forbidden", "only the GOALIE owner can set GitHub up");
-    const request: unknown = await c.req.json().catch(() => undefined);
-    const host = c.req.header("X-Forwarded-Host") ?? c.req.header("Host") ?? "";
-    const proto = c.req.header("X-Forwarded-Proto") ?? new URL(c.req.url).protocol.replace(":", "");
-    const started = startSetup(db, request, c.req.header("Origin") ?? `${proto}://${host}`);
-    if (!started.ok) return refuse(c, 400, "bad_request", started.reason);
-    return c.json<GitHubSetupResponse>({ action: started.action, manifest: started.manifest });
-  });
+  app.post(
+    "/api/github/setup",
+    sameOriginJson,
+    bodyLimit({ maxSize: MAX_BODY, onError: (c) => refuse(c, 413, "bad_command", `a request body is at most ${MAX_BODY / 1024} KB`) }),
+    async (c) => {
+      if (c.get("actor").id !== goalieOwner(db)) return refuse(c, 403, "forbidden", "only the GOALIE owner can set GitHub up");
+      const request: unknown = await c.req.json().catch(() => undefined);
+      const host = c.req.header("X-Forwarded-Host") ?? c.req.header("Host") ?? "";
+      const proto = c.req.header("X-Forwarded-Proto") ?? new URL(c.req.url).protocol.replace(":", "");
+      const started = startSetup(db, request, c.req.header("Origin") ?? `${proto}://${host}`);
+      if (!started.ok) return refuse(c, 400, "bad_request", started.reason);
+      return c.json<GitHubSetupResponse>({ action: started.action, manifest: started.manifest });
+    },
+  );
   app.get("/github/created", async (c) => {
     if (c.get("actor").id !== goalieOwner(db)) return c.text("Only the GOALIE owner can set GitHub up.", 403);
     const done = await finishCreate(db, c.req.query("code") ?? "", c.req.query("state") ?? "");
@@ -182,6 +187,7 @@ export function createApp(db: DatabaseSync, issuers: Issuer[], webDist: string =
       if (repos === "bad") return refuse(c, 400, "bad_request", "A repository is owner/repo or owner/*.");
       const saved = saveGitHubSettings(db, request);
       if (!saved.ok) return refuse(c, 400, "bad_request", saved.reason);
+      endSetup(db);
       if (repos !== "absent") {
         const set = setGitHubRepos(db, c.get("actor").id, repos);
         if (!set.ok) return refuse(c, 400, "bad_request", set.reason);

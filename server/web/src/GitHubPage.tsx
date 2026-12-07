@@ -24,18 +24,23 @@ export function GitHubPage() {
         ) : (
           <p className="note">{loaded.reason}</p>
         ))}
-      {loaded.state === "ok" && (
-        <>
-          <Connect data={loaded.data} />
-          <Settings initial={loaded.data} />
-        </>
-      )}
+      {loaded.state === "ok" && <Loaded initial={loaded.data} />}
     </main>
   );
 }
 
-function Settings({ initial }: { initial: GitHubStatusResponse }) {
+/** One view for both cards, so a save under Use an existing App also updates Connect. */
+function Loaded({ initial }: { initial: GitHubStatusResponse }) {
   const [view, setView] = useState(initial);
+  return (
+    <>
+      <Connect data={view} />
+      <Settings initial={initial} view={view} onSaved={setView} />
+    </>
+  );
+}
+
+function Settings({ initial, view, onSaved }: { initial: GitHubStatusResponse; view: GitHubStatusResponse; onSaved: (view: GitHubStatusResponse) => void }) {
   const [appId, setAppId] = useState(initial.appId ?? "");
   const [installationId, setInstallationId] = useState(initial.installationId ?? "");
   const [publicUrl, setPublicUrl] = useState(initial.publicUrl ?? "");
@@ -51,7 +56,7 @@ function Settings({ initial }: { initial: GitHubStatusResponse }) {
       setError(saved.reason);
       return false;
     }
-    setView(saved.data);
+    onSaved(saved.data);
     setAppId(saved.data.appId ?? "");
     setInstallationId(saved.data.installationId ?? "");
     setPublicUrl(saved.data.publicUrl ?? "");

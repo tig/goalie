@@ -56,11 +56,25 @@ function cleanBase(value: unknown): string | undefined {
 /** True for a host only this machine or its network can reach. GitHub refuses such a notice address. */
 export function privateHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (host === "localhost" || host.endsWith(".localhost") || host === "::1" || host === "0.0.0.0") return true;
+  if (host === "localhost" || host.endsWith(".localhost") || host === "0.0.0.0") return true;
+  if (host.includes(":")) return privateIpv6(host);
   const parts = host.split(".").map(Number);
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n))) return false;
   const [a, b] = parts as [number, number, number, number];
   return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254);
+}
+
+/** Loopback, unspecified, unique local (fc00::/7), link-local (fe80::/10), and an IPv4-mapped private address. The URL parser writes ::ffff:10.0.0.1 as ::ffff:a00:1. */
+function privateIpv6(host: string): boolean {
+  if (host === "::" || host === "::1") return true;
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  if (mapped !== null) {
+    const high = parseInt(mapped[1] as string, 16);
+    const low = parseInt(mapped[2] as string, 16);
+    return privateHost(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`);
+  }
+  if (/^::ffff:\d+\.\d+\.\d+\.\d+$/.test(host)) return privateHost(host.slice(7));
+  return /^f[cd][0-9a-f]{0,2}:/.test(host) || /^fe[89ab][0-9a-f]?:/.test(host);
 }
 
 /** The fields the page shows. No secret is in it. */
@@ -74,8 +88,14 @@ export function setupView(db: DatabaseSync): { appSlug: string | null; installUr
     appSlug: slug,
     installUrl: slug !== null && !installed ? `${web()}/apps/${slug}/installations/new` : null,
     webhookSecretSet: (config?.webhook_secret ?? "") !== "",
-    setupError: setupRow(db)?.error ?? null,
+    // An error belongs to the Create or Install step. Once installed, no step is open, so none shows.
+    setupError: installed ? null : (setupRow(db)?.error ?? null),
   };
+}
+
+/** A save by hand under Use an existing App ends any Create or Install step, and its error with it. */
+export function endSetup(db: DatabaseSync): void {
+  remember(db, {});
 }
 
 /** The webhook secret Create GitHub App stored, or undefined. */
