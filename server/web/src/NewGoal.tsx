@@ -14,7 +14,7 @@ import { formFocus } from "./model/feedback.ts";
 
 /**
  * New goal v2, foundation first (docs/design/goal-page-and-create.md, NF1 to NF18; interaction rules NG2 to NG7).
- * One "Needed to save" card, one folded Details card, and a rail. The browser checks no rule: once the foundation is filled,
+ * One "Needed to save" card, one folded Details bar under it, and one rail with Create and Cancel at its foot (NG8, NG9). The browser checks no rule: once the foundation is filled,
  * the rail asks the server with `check: true` 400 ms after the last change and shows its answer in plain words (model/newgoal.ts).
  */
 
@@ -216,16 +216,17 @@ function Form({ options, parent, under, back }: { options: FormOptions; parent?:
 
   return (
     <main className="newgoal" data-focus={formFocus("New goal")}>
-      {back}
-      <h1>New goal</h1>
-      {/* NF18: on a phone and under 960 px, the count is a line at the top that opens the checklist. */}
-      <button type="button" className={`linkbtn ngtopcount${couldNot ? " miss" : left.length ? (pressed ? " miss" : "") : " good"}`} onClick={() => document.querySelector(".ngmake")?.scrollIntoView({ behavior: "smooth" })}>
-        {toGo}
-      </button>
+      {/* NG8: the form on the left, one rail on the right from the back link down to the foot of the screen. */}
       <div className="nglayout">
         <div className="ngform">
+          {back}
+          <h1>New goal</h1>
+          {/* NF18: on a phone and under 960 px, the count is a line at the top that opens the checklist. */}
+          <button type="button" className={`linkbtn ngtopcount${couldNot ? " miss" : left.length ? (pressed ? " miss" : "") : " good"}`} onClick={() => document.querySelector(".ngmake")?.scrollIntoView({ behavior: "smooth" })}>
+            {toGo}
+          </button>
           <section className="card ngcard ngfound" id="ng-found">
-            <h2>Needed to save</h2>
+            <h2 className="lbl">Needed to save</h2>
             {under && <p className="ngunder">Under {under.goal.summary}</p>}
             <label className="field" id="ng-summary">
               <span className="flabel">Summary</span>
@@ -233,43 +234,54 @@ function Form({ options, parent, under, back }: { options: FormOptions; parent?:
               {miss("summary")}
               {summaryHint && <p className="hint">{summaryHint}</p>}
             </label>
-            <label className="field ngowner" id="ng-owner">
-              <span className="flabel">Owner</span>
-              <span className="ownerpick">
-                <Avatar actor={owner} mine={owner.id === me.id} />
-                <select value={form.owner} onChange={(e) => set({ owner: e.target.value })}>
-                  {humans.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </span>
-              {miss("owner")}
-            </label>
-            {under ? (
-              // NF9: the date, Date Type, and Priority are the parent's; the record holds none of its own (D2).
-              <p className="field">
-                <span className="flabel">Date</span>
-                <span>
-                  {under.dates.find((d) => d.kind === under.goal.date_type) ? `${under.goal.date_type} ${shortDate(under.goal.due_date ?? "", "0000")} ` : ""}
-                  <span className="muted">· this goal's date{under.goal.promotion_milestone ? ` · shares ${under.goal.promotion_milestone}` : ""}</span>
+            <div className="ngpair">
+              <label className="field ngowner" id="ng-owner">
+                <span className="flabel">Owner</span>
+                <span className="ownerpick">
+                  <Avatar actor={owner} mine={owner.id === me.id} />
+                  <select value={form.owner} onChange={(e) => set({ owner: e.target.value })}>
+                    {humans.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
                 </span>
-              </p>
-            ) : (
-              <>
+                {miss("owner")}
+              </label>
+              {under ? (
+                // NF9: the date, Date Type, and Priority are the parent's; the record holds none of its own (D2).
+                <p className="field">
+                  <span className="flabel">Date</span>
+                  <span className="ngdate">
+                    <span>
+                      {under.dates.find((d) => d.kind === under.goal.date_type) ? `${under.goal.date_type} ${shortDate(under.goal.due_date ?? "", "0000")} ` : ""}
+                      <span className="muted">· this goal's date{under.goal.promotion_milestone ? ` · shares ${under.goal.promotion_milestone}` : ""}</span>
+                    </span>
+                  </span>
+                </p>
+              ) : (
                 <label className="field" id="ng-due_date">
                   <span className="flabel">Date</span>
-                  <input {...invalid("due_date")} type="date" value={form.due_date} onChange={(e) => set({ due_date: e.target.value })} />
-                  {form.due_date && <span className="small">{shortDate(form.due_date, "0000")}</span>}
+                  <span className="ngdate">
+                    <input {...invalid("due_date")} type="date" value={form.due_date} onChange={(e) => set({ due_date: e.target.value })} />
+                    {form.due_date && <span className="small">{shortDate(form.due_date, "0000")}</span>}
+                  </span>
                   {miss("due_date")}
                 </label>
+              )}
+            </div>
+            {!under && (
+              <>
                 <div className="field" id="ng-date_type">
                   <span className="flabel">How firm is the date?</span>
                   <div className="tiles" role="radiogroup" aria-label="Date Type" {...invalid("date_type")}>
                     {DATE_TYPES.map((d) => (
                       <button key={d.type} type="button" role="radio" aria-checked={form.date_type === d.type} className={`tile${form.date_type === d.type ? " on" : ""}`} onClick={() => set({ date_type: d.type })}>
-                        <b>{d.type}</b>
+                        <b>
+                          <i className={`tmark ${d.type}`} aria-hidden="true" />
+                          {d.type}
+                        </b>
                         <span>{d.meaning}</span>
                         <span className="tcost">{d.cost}</span>
                       </button>
@@ -279,17 +291,29 @@ function Form({ options, parent, under, back }: { options: FormOptions; parent?:
                 </div>
                 {uncommitted && (
                   <div className="pmbox" id="ng-milestone_date">
-                    <h3>Promotion Milestone</h3>
-                    <p className="small">A promise to make this goal's date firmer by a Committed date.</p>
-                    <label className="field">
-                      <span className="flabel">Commit this goal's date by</span>
-                      <input {...invalid("milestone_date")} type="date" value={milestone.due_date} min={addDays(today, 1)} max={form.due_date || undefined} onChange={(e) => setMilestone({ due_date: e.target.value })} />
-                      {milestone.due_date && <span className="small">{shortDate(milestone.due_date, "0000")}</span>}
-                      <span className="small muted">Pick the date by which you will know the real date.</span>
-                      {miss("milestone_date")}
-                    </label>
-                    {msOpen ? (
-                      <div className="addgrid" id="ng-milestone">
+                    <div className="pmdate">
+                      <h3 className="lbl">Promotion Milestone</h3>
+                      <label className="field">
+                        <span className="flabel">Commit this goal's date by</span>
+                        <input {...invalid("milestone_date")} type="date" value={milestone.due_date} min={addDays(today, 1)} max={form.due_date || undefined} onChange={(e) => setMilestone({ due_date: e.target.value })} />
+                        {milestone.due_date && <span className="small">{shortDate(milestone.due_date, "0000")}</span>}
+                        {miss("milestone_date")}
+                      </label>
+                    </div>
+                    <div className="pmtext">
+                      <p className="small">A promise to make this goal's date firmer by a Committed date.</p>
+                      <p className="small muted">Pick the date by which you will know the real date.</p>
+                      {!msOpen && (
+                        <p className="small muted" id="ng-milestone">
+                          Owner {options.actors.find((a) => a.id === milestone.owner)?.name ?? milestone.owner} · “{milestone.summary}”{" "}
+                          <button type="button" className="linkbtn" onClick={() => setMsOpen(true)}>
+                            Change
+                          </button>
+                        </p>
+                      )}
+                    </div>
+                    {msOpen && (
+                      <div className="addgrid pmfields" id="ng-milestone">
                         <label className="field">
                           <span className="flabel">Summary</span>
                           <input value={milestone.summary} onChange={(e) => setMilestone({ summary: e.target.value })} />
@@ -305,13 +329,6 @@ function Form({ options, parent, under, back }: { options: FormOptions; parent?:
                           </select>
                         </label>
                       </div>
-                    ) : (
-                      <p className="small muted" id="ng-milestone">
-                        Owner {options.actors.find((a) => a.id === milestone.owner)?.name ?? milestone.owner} · “{milestone.summary}”{" "}
-                        <button type="button" className="linkbtn" onClick={() => setMsOpen(true)}>
-                          Change
-                        </button>
-                      </p>
                     )}
                     {miss("milestone")}
                   </div>
@@ -359,49 +376,58 @@ function Form({ options, parent, under, back }: { options: FormOptions; parent?:
           />
         </div>
 
-        <aside className="ngrail">
-          <div className="card ngpreview">
-            <div className="lbl">Preview</div>
-            <div className="previewrow">
-              <HealthDot health={form.more.state === "In Progress" ? form.health : null} word={false} />
-              <span className="title">{form.summary || <span className="muted">Summary</span>}</span>
-              <Avatar actor={owner} mine={form.owner === me.id} />
-            </div>
-            {form.due_date && form.date_type && !parent && (
-              <p className="small">
-                {/* The judged date leads, as everywhere else (G5). */}
-                {uncommitted && milestone.due_date ? `Committed ${shortDate(milestone.due_date, today)} · Promotion Milestone, then ${form.date_type} ${shortDate(form.due_date, today)}` : `${form.date_type} ${shortDate(form.due_date, today)}`}
-              </p>
-            )}
-          </div>
-          <div className="card ngmake">
+        <aside className="card ngrail">
+          <div className="ngrailbody">
             {stopped && <p className="ferror">{stopped}</p>}
-            <div className="lbl">Create will make</div>
-            <p className="small">{makes(sent)}</p>
-            <div className="lbl">{toGo}</div>
-            <ul className="tosave">
-              {lines.map((l) => (
-                <li key={l.key} className={l.done ? "ok" : pressed ? "miss" : ""}>
-                  <button type="button" className="linkbtn" onClick={() => scrollTo(l)}>
-                    <span aria-hidden="true">{l.done ? "✓" : "○"}</span> {l.text}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="ngpreview">
+              <div className="lbl">Preview</div>
+              <div className="previewrow">
+                <HealthDot health={form.more.state === "In Progress" ? form.health : null} word={false} />
+                <span className="ptext">
+                  <span className="title">{form.summary || <span className="muted">Summary</span>}</span>
+                  {form.due_date && form.date_type && !parent && (
+                    <span className="small">
+                      {/* The judged date leads, as everywhere else (G5). */}
+                      {uncommitted && milestone.due_date ? `Committed ${shortDate(milestone.due_date, today)} · Promotion Milestone, then ${form.date_type} ${shortDate(form.due_date, today)}` : `${form.date_type} ${shortDate(form.due_date, today)}`}
+                    </span>
+                  )}
+                </span>
+                <Avatar actor={owner} mine={form.owner === me.id} />
+              </div>
+            </div>
+            <div className="ngmake">
+              <div className="lbl">Create will make</div>
+              <p className="small">{makes(sent)}</p>
+              <div className="lbl">{toGo}</div>
+              <ul className="tosave">
+                {lines.map((l) => (
+                  <li key={l.key} className={l.done ? "ok" : pressed ? "miss" : ""}>
+                    <button type="button" className="linkbtn" onClick={() => scrollTo(l)}>
+                      <span className="smark" aria-hidden="true">
+                        {l.done ? "✓" : "○"}
+                      </span>{" "}
+                      {l.text}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-          <button type="button" className={`btn primary create${left.length || couldNot ? " muted" : ""}`} aria-disabled={left.length > 0 || couldNot} onClick={create} disabled={saving} aria-busy={saving}>
-            Create goal
-          </button>
-          <a
-            href={parent ? goalPath(parent) : backPath(homeSearch())}
-            className="cancel"
-            onClick={(e) => {
-              e.preventDefault();
-              if (leave()) navigate(parent ? goalPath(parent) : backPath(homeSearch()));
-            }}
-          >
-            Cancel
-          </a>
+          <div className="ngactions">
+            <button type="button" className={`btn primary create${left.length || couldNot ? " muted" : ""}`} aria-disabled={left.length > 0 || couldNot} onClick={create} disabled={saving} aria-busy={saving}>
+              Create goal
+            </button>
+            <a
+              href={parent ? goalPath(parent) : backPath(homeSearch())}
+              className="cancel"
+              onClick={(e) => {
+                e.preventDefault();
+                if (leave()) navigate(parent ? goalPath(parent) : backPath(homeSearch()));
+              }}
+            >
+              Cancel
+            </a>
+          </div>
         </aside>
       </div>
     </main>
@@ -502,12 +528,20 @@ function Details({ open, setOpen, form, set, options, humans, shares, miss }: Pa
   };
   return (
     <section className="card ngcard ngdetails" id="ng-details">
+      {/* NG9: closed, Details is one bar: its name, what it holds, then its first values and how many more. */}
       <button type="button" className="dhead" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <h2>Details · defaults set, change now or later on the goal page</h2>
-        <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+        <span className="dchev" aria-hidden="true">
+          {open ? "▾" : "▸"}
+        </span>
+        <h2>Details</h2>
+        <span className="dsub">· defaults set, change now or later on the goal page</span>
       </button>
       {!open ? (
-        <p className="small muted dline">{detailsLine(rows.map(([, label, v]) => [label, v]))}</p>
+        <p className="small muted dline">
+          {detailsLine(rows.map(([, label, v]) => [label, v])).map((part) => (
+            <span key={part}>{part}</span>
+          ))}
+        </p>
       ) : (
         <div className="drows">
           {rows.map(([key, label, v]) => (

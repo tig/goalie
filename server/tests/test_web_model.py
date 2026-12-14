@@ -1005,7 +1005,7 @@ class NewGoalV2Tests(unittest.TestCase):
 
     def test_closed_details_show_five_values_then_how_many_more(self) -> None:
         rows = [["Description", "None"], ["State", "Backlog"], ["Type", "Milestone (Launch)"], ["Severity", "sev2"], ["Origination", "New"], ["Visibility", "Organization-wide"], ["Work Product", "None"]]
-        self.assertEqual(run(f"return newgoal.detailsLine({json.dumps(rows)});"), "Description · None   State · Backlog   Type · Milestone (Launch)   Severity · sev2   Origination · New   and 2 more")
+        self.assertEqual(run(f"return newgoal.detailsLine({json.dumps(rows)});"), ["Description · None", "State · Backlog", "Type · Milestone (Launch)", "Severity · sev2", "Origination · New", "and 2 more"])
 
 
 if __name__ == "__main__":
