@@ -99,9 +99,9 @@ export function makes(form: Foundation): string {
     .join(" · ");
 }
 
-/** NF10: the closed Details card shows five of its values, then how many more. */
-export function detailsLine(rows: [string, string][]): string {
+/** NF10, NG9: the closed Details bar shows five of its values, then how many more. Each part is kept whole when the bar wraps. */
+export function detailsLine(rows: [string, string][]): string[] {
   const shown = rows.slice(0, 5).map(([label, value]) => `${label} · ${value}`);
-  return [...shown, ...(rows.length > 5 ? [`and ${rows.length - 5} more`] : [])].join("   ");
+  return [...shown, ...(rows.length > 5 ? [`and ${rows.length - 5} more`] : [])];
 }
 

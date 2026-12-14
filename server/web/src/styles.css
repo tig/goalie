@@ -3,6 +3,7 @@
  * Text tokens meet 4.5:1 on --card and on --ground. No text is below 11 px.
  * Every radius of 8 px or more and every shadow is a token too. A smaller radius is part of a mark's shape (rule 10), and stays in its rule.
  * --solid is a surface that covers other content: a pinned column, a sticky head, a menu, a mark on a lane and the ring that parts it. --bar is the top bar. --page is the page behind the cards.
+ * --field is the fill of a text field. --inset is a box inside a card, such as the Preview row. --pick-bg, --pick-ink, and --pick-line draw a chosen tile.
  */
 :root{--font:"Figtree Variable",system-ui,sans-serif;
 --ground:#f3f8f4;--card:#ffffff;--ink:#2f3a33;--mute:#56625b;--line:#edf2ee;--grid:#eef3ef;--sub-bg:#fafcfb;--control:#f0f5f1;--cut:#c9d3cc;
@@ -14,6 +15,7 @@
 --hover:#f1f4f2;--tip-bg:#2f3a33;--tip-ink:#ffffff;--tip-shadow:rgba(47,58,51,.22);
 --radius:16px;--topbar:63px;--yellow-tint:#fefaea;--red-tint:#fef4f5;--green-tint:#f1faf5;
 --page:var(--ground);--bar:var(--card);--solid:var(--card);--blur:none;--primary:var(--brand);--primary-ink:var(--brand-ink);--press:rgba(47,58,51,.1);--pm-bg:#efeafc;--ink-inverse:#ffffff;
+--field:var(--card);--inset:var(--sub-bg);--pick-bg:var(--brand);--pick-ink:var(--brand-ink);--pick-line:var(--brand);
 --radius-panel:14px;--radius-menu:12px;--radius-logo:11px;--radius-control:10px;--radius-chip:9px;--radius-item:8px;
 --shadow-card:0 1px 2px var(--shadow),0 4px 16px var(--shadow);--shadow-card-hover:0 2px 4px var(--shadow),0 10px 24px rgba(47,58,51,.09);--shadow-tab:0 1px 2px rgba(47,58,51,.14);
 --shadow-pop:0 8px 28px var(--tip-shadow);--shadow-menu:0 6px 20px var(--tip-shadow);--shadow-list:0 1px 2px var(--shadow),0 8px 28px var(--tip-shadow);--shadow-note:0 8px 24px rgba(31,45,38,.16);--shadow-pin:10px 0 10px -10px var(--tip-shadow)}
@@ -32,6 +34,7 @@
 --radius:24px;--yellow-tint:#fff8e6;--red-tint:#fff1f1;--green-tint:#eefaf3;
 --page:radial-gradient(circle 560px at 12% 4%,rgba(217,212,255,.9),transparent) fixed,radial-gradient(circle 520px at 64% -4%,rgba(200,240,224,.9),transparent) fixed,radial-gradient(circle 520px at 88% 86%,rgba(220,232,255,.85),transparent) fixed,radial-gradient(circle 460px at 22% 92%,rgba(237,231,255,.8),transparent) fixed,var(--ground);
 --bar:rgba(255,255,255,.75);--solid:#f8f9fc;--blur:blur(28px) saturate(180%);--press:rgba(29,29,31,.1);--pm-bg:#ece8ff;
+--field:rgba(255,255,255,.85);--inset:rgba(255,255,255,.62);--pick-bg:rgba(255,255,255,.95);--pick-ink:var(--ink);--pick-line:var(--ink);
 --radius-panel:18px;--radius-menu:16px;--radius-logo:12px;--radius-control:12px;--radius-chip:10px;--radius-item:10px;
 --shadow-card:inset 0 0 0 1px rgba(255,255,255,.75),inset 0 1px 0 rgba(255,255,255,.9),0 10px 30px rgba(40,40,80,.08);--shadow-card-hover:inset 0 0 0 1px rgba(255,255,255,.85),inset 0 1px 0 rgba(255,255,255,.9),0 14px 36px rgba(40,40,80,.12);--shadow-tab:0 1px 3px rgba(40,40,80,.12);
 --shadow-pop:0 18px 50px rgba(40,40,80,.2);--shadow-menu:0 12px 36px rgba(40,40,80,.18);--shadow-list:inset 0 0 0 1px rgba(255,255,255,.8),0 18px 50px rgba(40,40,80,.18);--shadow-note:0 18px 50px rgba(40,40,80,.18);--shadow-pin:10px 0 10px -10px rgba(40,40,80,.12)}
@@ -510,14 +513,16 @@ button.hopt+button.hopt{border-left:1px solid var(--cut)}
 .tickreason input{flex:1;min-width:160px;font:500 13px var(--font);border:1px solid var(--cut);border-radius:var(--radius-control);padding:7px 10px}
 .phone .addgrid,.phone .addgrid.four,.phone .addgrid.five{grid-template-columns:1fr}
 
-/* New goal (N1 to N16): the form on the left, a 320 px rail on the right that stays on screen. */
-.newgoal{max-width:1180px}
-.newgoal h1{margin:0 0 16px}
-.nglayout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+/* New goal (N1 to N16, NG8): the form on the left, one rail on the right from the back link to the foot of the screen. The rail is 400 px at 1440 px of page. */
+.newgoal{max-width:1440px;padding-bottom:24px}
+.newgoal h1{margin:0 0 6px}
+.ngform>.back{margin:0 0 -6px}
+.nglayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,28vw,400px);gap:32px;align-items:start}
 .ngform{display:flex;flex-direction:column;gap:14px;min-width:0}
 .ngcard h2{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:800;margin:0 0 14px}
+.ngcard h2.lbl,.pmbox h3.lbl{font-size:12px;font-weight:800;margin:0 0 12px}
 .ngnum{width:24px;height:24px;border-radius:50%;background:var(--brand);color:var(--brand-ink);font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
-.ngcard input,.ngcard select,.ngcard textarea{font:500 13px var(--font);color:var(--ink);background:var(--card);border:1px solid var(--cut);border-radius:var(--radius-control);padding:8px 10px;box-sizing:border-box;width:100%}
+.ngcard input,.ngcard select,.ngcard textarea{font:500 14px var(--font);color:var(--ink);background:var(--field);border:1px solid var(--cut);border-radius:var(--radius-control);padding:8px 12px;box-sizing:border-box;width:100%;min-height:44px}
 .ngcard input:focus,.ngcard select:focus,.ngcard textarea:focus{outline:2px solid var(--focus);outline-offset:0}
 .ngcard .hpick{margin:0 0 6px}
 .hopt.dt.on{background:var(--brand);color:var(--brand-ink)}
@@ -530,9 +535,17 @@ button.hopt+button.hopt{border-left:1px solid var(--cut)}
 .ngsubbtns{display:flex;gap:4px}
 .ngsubbtns .gbtn{border:1px solid var(--cut);height:28px;min-width:28px;font-size:13px}
 .ngcard>.btn{margin-top:4px}
-.ngrail{position:sticky;top:calc(var(--topbar) + 16px);display:flex;flex-direction:column;gap:12px}
-.previewrow{display:flex;align-items:center;gap:10px;min-height:40px}
-.previewrow .title{flex:1;min-width:0;font-size:14px}
+.ngrail{position:sticky;top:calc(var(--topbar) + 16px);box-sizing:border-box;height:calc(100vh - var(--topbar) - 52px);min-height:420px;display:flex;flex-direction:column;gap:16px;padding:22px}
+.ngrailbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:18px}
+.ngrailbody>.ferror{margin:0}
+.ngpreview>.lbl,.ngmake>.lbl{margin:0 0 8px}
+.ngmake>.lbl+.small{margin:0 0 18px;font-size:14px;color:var(--ink)}
+.previewrow{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:12px;border-radius:var(--radius-panel);background:var(--inset);box-shadow:inset 0 0 0 1px var(--line)}
+.previewrow>.hdot{margin-top:5px}
+.ptext{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ptext .title{font-size:15px;font-weight:700}
+.ngactions{display:flex;gap:10px}
+.ngactions .btn.create{flex:1}
 .ngmake ul{list-style:none;padding:0;margin:0 0 8px;font-size:13px;font-weight:600}
 .ngmake li{padding:3px 0}
 .ngmake .checks li{font-weight:600}
@@ -541,7 +554,7 @@ button.hopt+button.hopt{border-left:1px solid var(--cut)}
 .cancel{align-self:center;font-size:13px;font-weight:700;color:var(--link)}
 .newgoal-btn,.btn.newgoal{text-decoration:none}
 .phone .morechips{grid-template-columns:1fr 1fr}
-.ngcard input[type=radio]{width:auto;padding:0}
+.ngcard input[type=radio]{width:auto;padding:0;min-height:0}
 .ngcard>.flabel,.ngcard .planbox>.flabel{display:block;margin:4px 0 4px}
 .phone .ngsub{grid-template-columns:1fr auto}
 .phone .ngsub>.small{grid-column:1/-1;grid-row:2}
@@ -636,16 +649,15 @@ button.hopt+button.hopt{border-left:1px solid var(--cut)}
 .mchip .ferror{flex-basis:100%;margin:0 0 6px}
 .ngcount{text-align:center}
 .ngtopcount{display:none}
-@media (pointer:coarse){
-.ngcard input:not([type=radio]),.ngcard select,.ngcard textarea{min-height:44px}}
 .qdone>.linkbtn{color:var(--mute)}
 .qdone>.linkbtn:hover{color:var(--ink)}
 .phone .radio{height:auto;min-height:36px;padding:6px 12px;border-radius:var(--radius-panel)}
 /* N15, N15a: under 960 px of page New goal takes the phone layout: the form full width, the checks as a count at the top, Create as a fixed 48 px bar. */
 @media (max-width:960px){
 .nglayout{grid-template-columns:minmax(0,1fr)}
-.ngrail{position:static}
-.ngtopcount{display:block;margin:0 0 10px;color:var(--ink)}.ngtopcount.miss{color:var(--red-ink)}
+.ngrail{position:static;height:auto;min-height:0}
+.ngtopcount{display:block;margin:0;text-align:left;color:var(--ink)}.ngtopcount.miss{color:var(--red-ink)}
+.newgoal .btn.create.muted{background:linear-gradient(var(--control),var(--control)),var(--solid)}
 .ngtopcount.good{color:var(--green-ink)}
 main.newgoal{padding-bottom:84px}
 .btn.create{position:fixed;left:16px;right:16px;bottom:12px;height:48px;z-index:40;box-shadow:var(--shadow-menu)}}
@@ -679,32 +691,64 @@ main.newgoal{padding-bottom:84px}
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;padding:10px 12px;border:1px solid var(--cut);border-radius:var(--radius-menu);background:var(--card);text-align:left;font-size:12px;color:var(--ink);cursor:pointer}
 .tile b{font-size:14px}.tile .tcost{color:var(--mute)}
 .tile:hover{border-color:var(--ink)}
-.tile.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}.tile.on .tcost{color:var(--brand-ink)}
+.tile.on{background:var(--pick-bg);border-color:var(--pick-line);box-shadow:inset 0 0 0 1px var(--pick-line);color:var(--pick-ink)}.tile.on .tcost{color:var(--pick-ink)}
+.tile b{display:inline-flex;align-items:center;gap:7px}
+/* A tile's Date Type mark is the timeline's: Committed ink, Ambition a filled dot, Fantasy a hollow dot. */
+.tmark{width:10px;height:10px;border-radius:50%;box-sizing:border-box;background:var(--ink)}
+.tmark.Ambition{background:var(--ambition)}
+.tmark.Fantasy{background:none;border:2px solid var(--fantasy)}
 .ngunder{margin:-6px 0 12px;font-weight:700;color:var(--mute)}
-.ownerpick{display:flex;align-items:center;gap:8px}.ownerpick select{flex:1}
+/* NG8: Owner is one field with its avatar inside; Owner and Date share a row. */
+.ownerpick{display:flex;align-items:center;gap:8px;padding-left:10px;border:1px solid var(--cut);border-radius:var(--radius-control);background:var(--field)}
+.ownerpick:focus-within{outline:2px solid var(--focus)}
+.ngcard .ownerpick select{flex:1;min-width:0;border:0;background:transparent;outline:none;padding-left:2px}
+.ngpair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}
+.ngdate{display:flex;align-items:center;gap:10px;min-height:44px}
+.ngcard .ngdate input{width:180px;flex:none}
+.newgoal .flabel{font-size:13px;letter-spacing:0;text-transform:none;font-weight:700;color:var(--ink)}
+.newgoal .field{gap:6px;margin:0 0 14px}
 .pmbox h3{margin:0 0 4px;font-size:14px}
-.ngbacklog{margin:12px 0 0}
-.dhead{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0;background:none;border:0;text-align:left;cursor:pointer;color:var(--ink)}
-.dhead h2{margin:0}
-.ngdetails .small.muted{margin:10px 0 0}
-.drows{display:flex;flex-direction:column;margin-top:10px}
+/* NG8: the Promotion Milestone block: its date on the left, what it means and its owner on the right. */
+.ngfound .pmbox{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:0 18px;margin:0 0 14px;padding:14px 16px}
+.ngfound .pmbox .field{margin:0}
+.pmtext{padding-top:26px}
+.pmtext p{margin:0 0 6px}
+.pmfields,.ngfound .pmbox>.ferror{grid-column:1/-1}
+.pmfields{margin-top:10px}
+.ngbacklog{margin:4px 0 0}
+/* NG9: Details closed is one bar; its values sit on the right and wrap under it when the bar is narrow. */
+.ngdetails{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;padding-top:10px;padding-bottom:10px}
+.dhead{display:flex;align-items:center;gap:8px;min-height:44px;padding:0;background:none;border:0;text-align:left;cursor:pointer;color:var(--ink)}
+.ngcard .dhead h2{margin:0;font-size:15px}
+.dsub{font-size:13px;color:var(--mute)}
+.dchev{width:12px;color:var(--ink)}
+.ngdetails .small.muted.dline{flex:1 1 320px;margin:0;justify-content:flex-end}
+.drows{flex-basis:100%;display:flex;flex-direction:column;margin-top:10px}
 .drow{display:grid;grid-template-columns:minmax(140px,.9fr) minmax(0,1.2fr) 64px;align-items:center;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line)}
 .dlabel{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700}
 .dvalue{font-size:13px;color:var(--mute)}.drow>.linkbtn{justify-self:end}
-.dline{white-space:pre-wrap}
+.dline{display:flex;flex-wrap:wrap;gap:2px 14px}.dline>span{white-space:nowrap}
 .dedit,.drow>.ferror{grid-column:1/-1}
 .tosave{list-style:none;padding:0;margin:6px 0 0}
-.tosave li .linkbtn{color:var(--ink);font-weight:600;padding:3px 0;text-decoration:none}
+.tosave li .linkbtn{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font-size:14px;font-weight:600;padding:4px 0;text-decoration:none;text-align:left}
 .tosave li.ok .linkbtn{color:var(--green-ink)}
 .tosave li.miss .linkbtn{color:var(--red-ink)}
+/* NG10: a done line's mark is a filled circle with its tick; an open line keeps its hollow circle. */
+.tosave .smark{flex:none;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1}
+.tosave li.ok .smark{background:var(--green);color:var(--ink-inverse);font-size:11px;font-weight:800}
 .btn.create.muted{background:var(--control);color:var(--mute)}
+.ngactions .cancel{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 18px;box-sizing:border-box;border-radius:999px;border:1px solid var(--cut);background:var(--field);color:var(--ink);text-decoration:none;font-size:14px}
+.ngactions .cancel:hover{background:var(--hover)}
 .phone .tiles{grid-template-columns:1fr}
+.phone .ngpair,.phone .ngfound .pmbox{grid-template-columns:minmax(0,1fr)}
+.phone .pmtext{padding-top:10px}
+.phone .ngdetails .small.muted.dline{justify-content:flex-start}
 .phone .drow{grid-template-columns:minmax(0,1fr) auto}.phone .dvalue{grid-column:1;grid-row:2}
 @media (pointer:coarse){.tosave li .linkbtn,.ngtopcount{min-height:44px;min-width:44px;display:flex;align-items:center}}
 /* Rule 29 on touch (QA N2): the top bar's pages, the Completed fold, and the Details rows' links and help keep 44 px areas apart. */
 @media (pointer:coarse){
-.tab,.drow>.linkbtn{position:relative}
-.tab::after,.drow>.linkbtn::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+.tab,.drow>.linkbtn,.ngfound .linkbtn{position:relative}
+.tab::after,.drow>.linkbtn::after,.ngfound .linkbtn::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 .wghead{min-height:44px;align-items:center}
 .drow{min-height:52px;padding:4px 0}}
 .olderrow{display:flex;align-items:center;gap:10px;margin:10px 0 0}
