@@ -354,6 +354,12 @@ function WorkItems({ items, data, adding, onAdd, onDone, reload, status }: { ite
   const [commenting, setCommenting] = useState<string | null>(null);
   const { pill, box } = useStatus(reload);
   const rows = live.filter((i) => shown[i.status]);
+  // Attach pull request: a work item that holds the pull request already is shown, with its status chip on, and scrolled to.
+  const show = (id: string) => {
+    const item = live.find((i) => i.id === id);
+    if (item !== undefined) setShown((x) => ({ ...x, [item.status]: true }));
+    requestAnimationFrame(() => document.getElementById(`work-item-${id}`)?.scrollIntoView({ block: "center" }));
+  };
   return (
     <section className="gsec gwork" id="g-work" data-focus={encodeFocus({ kind: "section", id: "Work items", label: "Work items" })}>
       <h2>
@@ -414,7 +420,7 @@ function WorkItems({ items, data, adding, onAdd, onDone, reload, status }: { ite
           );
         })}
         {adding ? (
-          <AddWorkItem data={data} statuses={["Backlog", "In Progress", "Completed", "Deleted"]} onDone={onDone} />
+          <AddWorkItem data={data} statuses={["Backlog", "In Progress", "Completed", "Deleted"]} onDone={onDone} onShow={show} />
         ) : (
           <button type="button" className="addrow" onClick={onAdd}>
             + Add work item

@@ -162,6 +162,43 @@ export function workItemBatch(goal: string, item: Pick<WorkItemFields, "title" |
   return { commands: [githubRepo === undefined ? command : { ...command, github_repo: githubRepo }] };
 }
 
+/** What the Attach pull request field holds: a pull request URL, a # search, a URL it refuses with the reason, or nothing to act on yet. */
+export type AttachInput = { kind: "url"; url: string } | { kind: "search"; query: string } | { kind: "refused"; reason: string } | { kind: "none" };
+
+/** A pull request URL. A trailing slash, a query, or a fragment is the same pull request. */
+const PULL_URL = /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+)\/?(?:[?#]\S*)?$/;
+const ISSUE_URL = /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/issues\/\d+\/?(?:[?#]\S*)?$/;
+
+/** The pull request URL in the form the server stores, or undefined when text is not one. */
+export function pullRequestUrl(text: string): string | undefined {
+  const match = PULL_URL.exec(text.trim());
+  return match === null ? undefined : `https://github.com/${match[1]}/${match[2]}/pull/${match[3]}`;
+}
+
+/** Attach pull request (SPEC.md §6.7): a URL is read before a search, so a URL with # in it is a URL. */
+export function attachInput(text: string): AttachInput {
+  const trimmed = text.trim();
+  const url = pullRequestUrl(trimmed);
+  if (url !== undefined) return { kind: "url", url };
+  if (ISSUE_URL.test(trimmed)) return { kind: "refused", reason: "That is an issue. Paste a pull request." };
+  if (/^https?:\/\//i.test(trimmed)) return { kind: "refused", reason: "That is not a GitHub pull request." };
+  const query = /#(\S+)/.exec(trimmed)?.[1];
+  return query === undefined ? { kind: "none" } : { kind: "search", query };
+}
+
+/** The work item under this goal that holds this pull request already. A Deleted work item does not count. Names compare without case. */
+export function workItemHolding<T extends Pick<ApiWorkItem, "id" | "status" | "links">>(items: readonly T[], url: string): T | undefined {
+  const wanted = url.toLowerCase();
+  return items.find((item) => item.status !== "Deleted" && Array.isArray(item.links) && item.links.some((link) => pullRequestUrl(link)?.toLowerCase() === wanted));
+}
+
+/** Attach pull request: one create. The title is the pull request's title, the owner is the person, and links hold the pull request. */
+export function attachPullRequestBatch(goal: string, me: string, title: string, url: string): CommandsRequest {
+  const match = PULL_URL.exec(url);
+  const named = match === null ? url : `${match[1]}/${match[2]}#${match[3]}`;
+  return { commands: [{ op: "create", kind: "work_item", fields: { goal, title, owner: me, status: "In Progress", links: [url] }, reason: `Attached pull request ${named}.` }] };
+}
+
 /** The work item tick (G24), or any status change: one update with its reason. */
 export function workItemStatusBatch(item: Pick<ApiWorkItem, "id" | "version">, status: WorkItemStatus, reason: string): CommandsRequest {
   return { commands: [{ op: "update", kind: "work_item", id: item.id, base_version: item.version, fields: { status }, reason }] };

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { ApiActor, ApiViolation, ApiWorkItem, CommandsRequest, CommandsResponse, FormOptions, GitHubSearchResponse, GoalPageResponse, WorkItemStatus } from "../../src/api.ts";
+import type { ApiActor, ApiViolation, ApiWorkItem, CommandsRequest, CommandsResponse, FormOptions, GitHubRefResponse, GitHubSearchResponse, GoalPageResponse, WorkItemStatus } from "../../src/api.ts";
 import { addDays } from "../../src/dates.ts";
 import { postCommands, useJson } from "./data.ts";
 import type { Done } from "./GoalPanels.tsx";
-import { commentBatch, goalTypes, savedStatus, subGoalBatch, workItemBatch, workItemFieldsBatch, workItemStatusBatch, type SubGoalRow } from "./model/commands.ts";
+import { attachInput, attachPullRequestBatch, commentBatch, goalTypes, savedStatus, subGoalBatch, workItemBatch, workItemFieldsBatch, workItemHolding, workItemStatusBatch, type SubGoalRow } from "./model/commands.ts";
 import { humans } from "./model/goalpage.ts";
 import { dateLabel } from "./model/labels.ts";
 import { formFocus } from "./model/feedback.ts";
@@ -190,8 +190,11 @@ function hashQuery(title: string): string | undefined {
   return /#(\S+)/.exec(title)?.[1];
 }
 
-/** The first query is sent at once. A changed query waits until 300 ms pass with no further change. */
-function GitHubAttachMenu({ goal, query, onPick }: { goal: string; query: string; onPick: (query: string, item: GitHubHit) => void }) {
+/**
+ * The first query is sent at once. A changed query waits until 300 ms pass with no further change.
+ * With only, the menu keeps that kind, and a search with none of it says so in a muted line.
+ */
+function GitHubAttachMenu({ goal, query, only, onPick }: { goal: string; query: string; only?: GitHubHit["kind"]; onPick: (query: string, item: GitHubHit) => void }) {
   const [settled, setSettled] = useState(query);
   useEffect(() => {
     if (settled === query) return;
@@ -200,11 +203,18 @@ function GitHubAttachMenu({ goal, query, onPick }: { goal: string; query: string
   }, [query, settled]);
   const [loaded] = useJson<GitHubSearchResponse>(`/api/github/search?goal=${encodeURIComponent(goal)}&q=${encodeURIComponent(settled)}`);
   if (settled !== query) return null;
-  if (loaded.state !== "ok" || loaded.data.items.length === 0) return null;
+  if (loaded.state !== "ok") return null;
+  const items = only === undefined ? loaded.data.items : loaded.data.items.filter((item) => item.kind === only);
+  if (items.length === 0) return only === "pull" ? <p className="small muted">No pull request matches #{settled}.</p> : null;
+  return <GitHubHits items={items} onPick={(item) => onPick(settled, item)} />;
+}
+
+/** The one picker for GitHub issues and pull requests: each hit is marked Issue or Pull request. */
+function GitHubHits({ items, onPick }: { items: GitHubHit[]; onPick: (item: GitHubHit) => void }) {
   return (
     <div className="slist ghit" role="menu" aria-label="Attach" onKeyDown={(e) => e.key === "Enter" && e.stopPropagation()}>
-      {loaded.data.items.map((item) => (
-        <button key={item.url} type="button" role="menuitem" onClick={() => onPick(settled, item)}>
+      {items.map((item) => (
+        <button key={item.url} type="button" role="menuitem" onClick={() => onPick(item)}>
           <span className="muted">{item.kind === "pull" ? "Pull request" : "Issue"}</span>
           {item.title}
         </button>
@@ -213,8 +223,77 @@ function GitHubAttachMenu({ goal, query, onPick }: { goal: string; query: string
   );
 }
 
+/** A pasted pull request URL, read once through GET /api/github/ref. A pull request is offered in the picker. Any other answer is its reason, and nothing is sent. */
+function PastedPullRequest({ goal, url, onPick }: { goal: string; url: string; onPick: (item: GitHubHit) => void }) {
+  const [loaded] = useJson<GitHubRefResponse>(`/api/github/ref?goal=${encodeURIComponent(goal)}&url=${encodeURIComponent(url)}`);
+  if (loaded.state === "loading") return null;
+  const reason = loaded.state === "refused" ? refReason(loaded.reason) : "error" in loaded.data ? loaded.data.error : loaded.data.kind !== "pull" ? "That is an issue. Paste a pull request." : undefined;
+  if (reason !== undefined || loaded.state !== "ok" || "error" in loaded.data) return <p className="ferror">{reason}</p>;
+  return <GitHubHits items={[{ kind: "pull", title: loaded.data.title, url }]} onPick={onPick} />;
+}
+
+/** The server's reason starts lower case. Under a field it is a sentence. */
+const refReason = (reason: string) => (reason === "" ? "GOALIE could not read that pull request." : `${reason[0]?.toUpperCase() ?? ""}${reason.slice(1)}${reason.endsWith(".") ? "" : "."}`);
+
+/**
+ * Attach pull request (SPEC.md §6.7): a pasted pull request URL, or # to search this goal's repositories.
+ * A pick files one work item. When a work item here holds that pull request, nothing is filed and that work item is shown.
+ */
+function AttachPullRequest({ data, onDone, onShow }: { data: GoalPageResponse; onDone: Done; onShow?: (id: string) => void }) {
+  const [text, setText] = useState("");
+  const [already, setAlready] = useState<string | null>(null);
+  const [result, post] = usePost((b) => onDone(true, savedStatus("workitem", b)));
+  const input = attachInput(text);
+  const pick = (item: GitHubHit) => {
+    const held = workItemHolding(data.workItems ?? [], item.url);
+    if (held !== undefined) {
+      setAlready(held.id);
+      onShow?.(held.id);
+      return;
+    }
+    if (!result.saving) void post(attachPullRequestBatch(data.goal.id, data.me.id, item.title, item.url));
+  };
+  return (
+    <section className="panel addrow" aria-label="Attach pull request" data-focus={formFocus("Attach pull request")} onKeyDown={(e) => e.key === "Escape" && onDone(false)}>
+      <label className="field attach">
+        <span className="flabel">Pull request</span>
+        <input
+          value={text}
+          placeholder="Paste its URL, or type # to search"
+          onChange={(e) => {
+            setText(e.target.value);
+            setAlready(null);
+          }}
+          autoFocus
+        />
+        {already === null && input.kind === "search" && <GitHubAttachMenu goal={data.goal.id} query={input.query} only="pull" onPick={(_, item) => pick(item)} />}
+        {already === null && input.kind === "url" && <PastedPullRequest key={input.url} goal={data.goal.id} url={input.url} onPick={pick} />}
+      </label>
+      {input.kind === "refused" && <p className="ferror">{input.reason}</p>}
+      {already !== null && (
+        <p className="small" role="status">
+          Already on {already}.
+        </p>
+      )}
+      <Errors result={result} />
+      <div className="pactions">
+        <button type="button" className="btn" onClick={() => onDone(false)}>
+          Cancel
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /** G22: one add row for a work item. The owner may be a human or an agent. It starts In Progress; its reason is "Filed". */
-export function AddWorkItem({ data, statuses, onDone }: { data: GoalPageResponse; statuses: WorkItemStatus[]; onDone: Done }) {
+export function AddWorkItem({ data, statuses, onDone, onShow }: { data: GoalPageResponse; statuses: WorkItemStatus[]; onDone: Done; onShow?: (id: string) => void }) {
+  const [attaching, setAttaching] = useState(false);
+  if (attaching) return <AttachPullRequest data={data} onDone={onDone} onShow={onShow} />;
+  return <AddWorkItemRow data={data} statuses={statuses} onDone={onDone} onAttach={() => setAttaching(true)} />;
+}
+
+/** The add row itself. Attach pull request shows only when this goal has a repository in github_repos. */
+function AddWorkItemRow({ data, statuses, onDone, onAttach }: { data: GoalPageResponse; statuses: WorkItemStatus[]; onDone: Done; onAttach: () => void }) {
   const repos = data.githubRepos;
   const [title, setTitle] = useState("");
   const [owner, setOwner] = useState(data.me.id);
@@ -289,6 +368,9 @@ export function AddWorkItem({ data, statuses, onDone }: { data: GoalPageResponse
             )}
             <button type="button" className="btn" disabled={result.saving} onClick={() => post(workItemBatch(data.goal.id, fields, chosen))}>
               Add as Github Issue
+            </button>
+            <button type="button" className="btn" disabled={result.saving} onClick={onAttach}>
+              Attach pull request
             </button>
           </>
         )}
