@@ -135,7 +135,7 @@ class ConformanceTests(unittest.TestCase):
         ),
         387: ("test_view_shows_presence",),
         479: ("test_only_the_goalie_owner_changes_owner_settings",),
-        497: ("test_a_user_changes_only_their_own_settings",),
+        498: ("test_a_user_changes_only_their_own_settings",),
         199: ("test_only_owners_change_a_goal", "test_only_owners_change_a_goal"),
         365: ("test_only_owners_change_a_goal",),
     }

@@ -3,6 +3,7 @@
  * A rule returns violations. The write path rolls back when there is one.
  */
 
+import { isSkin, SKINS } from "./brand.ts";
 import { isDate, longDate } from "./dates.ts";
 import { closesAs, COMPLETED_STATES, currentDate, DATE_TYPES, mayChangeGoal, PROMOTION_MILESTONE_TYPE, resolvedGoal, STATE_MOVES, WORK_ITEM_STATUSES, type State } from "./goal.ts";
 
@@ -156,6 +157,13 @@ function checkActor(store: Lookup, actor: Row): Violation[] {
   return found;
 }
 
+/** SPEC.md §12: the owner setting skin, when set, is one of SKINS. */
+function checkOwnerSettings(row: Row): Violation[] {
+  const settings = row.settings as Row | null | undefined;
+  if (settings?.skin === undefined || isSkin(settings.skin)) return [];
+  return [{ rule: "known-skin", message: `skin is ${SKINS.join(" or ")}, not ${JSON.stringify(settings.skin)}.`, field: "settings" }];
+}
+
 /** SPEC.md §6.3: the org unit's owner, or the GOALIE owner, changes its Priorities. The one home: checkAuthor and the Priorities view's mayRank. */
 export function mayRankPriorities(actor: string, goalieOwner: string | undefined, unit: Row | undefined): boolean {
   return actor === goalieOwner || (unit !== undefined && actor === unit.owner);
@@ -204,6 +212,8 @@ export function checkWrite(store: Lookup, kind: string, row: Row): Violation[] {
       return checkPriority(store, row);
     case "work_item":
       return checkWorkItem(store, row);
+    case "owner_settings":
+      return checkOwnerSettings(row);
     default:
       return [];
   }

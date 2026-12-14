@@ -180,7 +180,7 @@ MG5. With no open goal, the page reads "You own no open goals."
 28. Text meets 4.5:1 contrast. No text is below 11 px, and body text is 12 px or more.
 29. On a touch screen every control answers a 44 px tap, even when it draws smaller. A parent must not clip the tap area (review X16).
 30. Every control shows a focus ring on keyboard focus.
-31. Every color is a token on `:root`, so an organization can reskin GOALIE.
+31. Every color, every shadow, and every radius of 8 px or more is a token on `:root`, so an organization can reskin GOALIE. A skin is a set of token values for `:root[data-skin]` in the same stylesheet. The owner setting `skin` picks it (SPEC.md §12). A skin changes no layout and no rule. Text on a `glass` panel meets 4.5:1 over the lightest and the darkest page behind it.
 
 ## Phone
 
