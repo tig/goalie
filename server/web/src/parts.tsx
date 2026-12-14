@@ -7,6 +7,7 @@ import { useDismiss } from "./useScreen.ts";
 import { encodeFocus } from "./model/feedback.ts";
 import { canonicalRefUrl, githubIssues, markdown, refLabel, refStateWord, refTitle, titleParts, type Block, type Inline, type RefFound } from "./model/markdown.ts";
 import { getJson } from "./data.ts";
+import type { PullState } from "./model/pulls.ts";
 
 /** The shared parts every view is built from. */
 
@@ -62,14 +63,20 @@ function requestRef(path: string): Promise<RefFound | null> {
 
 /** One read per in-scope href, from GOALIE. An error, or an answer without both title and state, stays absent. A new revision reads again. */
 function useRefTitles(goal: string | undefined, hrefs: string[], revision: string | number): ReadonlyMap<string, RefFound> {
-  const listKey = hrefs.join("\0");
-  const seenKey = `${revision}\0${goal ?? ""}\0${listKey}`;
+  return useRefReads(goal === undefined ? [] : hrefs.map((href) => ({ goal, href })), revision);
+}
+
+/** The same reads, each with the goal GOALIE checks it against: a goal's pull requests come from its sub-goals too. The map is by href. */
+export function useRefReads(reads: { goal: string; href: string }[], revision: string | number): ReadonlyMap<string, RefFound> {
+  const listKey = reads.map((read) => `${read.goal}\u0001${read.href}`).join("\0");
+  const seenKey = `${revision}\0${listKey}`;
   const [slot, setSlot] = useState<{ key: string; found: Map<string, RefFound> }>({ key: "", found: new Map() });
   const found = slot.key === seenKey ? slot.found : new Map<string, RefFound>();
   useEffect(() => {
-    if (goal === undefined || listKey === "") return;
+    if (listKey === "") return;
     let live = true;
-    for (const href of listKey.split("\0")) {
+    for (const pair of listKey.split("\0")) {
+      const [goal, href] = pair.split("\u0001") as [string, string];
       const url = canonicalRefUrl(href);
       if (url === null) continue;
       void refTitle(goal, url, revision, requestRef).then((hit) => {
@@ -85,7 +92,7 @@ function useRefTitles(goal: string | undefined, hrefs: string[], revision: strin
     return () => {
       live = false;
     };
-  }, [goal, listKey, seenKey, revision]);
+  }, [listKey, seenKey, revision]);
   return found;
 }
 
@@ -207,6 +214,9 @@ export function HealthDot({ health, word = true }: { health: Health; word?: bool
     </>
   );
 }
+
+/** A pull request's state as a mark of its own shape, so color is not the only cue (rule 10): open a ring, draft a dashed ring, merged a diamond, closed a square. The state word is written beside it. */
+export const PullMark = ({ state }: { state: PullState | null }) => <span className={`pmark ${state ?? "none"}`} aria-hidden="true" />;
 
 /** The Priority rank as a plain number. An empty slot keeps the columns aligned on rows with no rank. */
 export const Rank = ({ rank }: { rank?: number }) => <span className="rnum">{rank ?? ""}</span>;

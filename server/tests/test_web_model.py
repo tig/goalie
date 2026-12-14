@@ -13,7 +13,7 @@ FIXTURE = Path(__file__).resolve().parents[1] / "web" / "fixtures" / "priorities
 
 def run(body: str) -> object:
     """Run an ES module that imports the model as `m` and the seed fixture as `api`, and return what it prints as JSON."""
-    imports = "".join(f'import * as {name} from "{(MODEL / f"{name}.ts").as_uri()}";\n' for name in ("query", "filter", "timeline", "calendar", "popover", "labels", "scroll", "route", "goalpage", "commands", "newgoal", "markdown", "arrange"))
+    imports = "".join(f'import * as {name} from "{(MODEL / f"{name}.ts").as_uri()}";\n' for name in ("query", "filter", "timeline", "calendar", "popover", "labels", "scroll", "route", "goalpage", "commands", "newgoal", "markdown", "arrange", "pulls"))
     script = f"""{imports}
 import {{ readFileSync }} from "node:fs";
 const api = JSON.parse(readFileSync({json.dumps(str(FIXTURE))}, "utf-8"));
@@ -1500,3 +1500,28 @@ class ArrangeTests(unittest.TestCase):
         self.assertEqual(down, [["PRI-3", {"rank": 2}], ["PRI-2", {"rank": 3}]])
         # A new goal dropped in the Backlog leaves the line where it is.
         self.assertEqual(joined, [["PRI-4", {"rank": 5}], ["$p4", {"org_unit": "excaliwire", "period": "2026-Q4", "rank": 4, "title": "Goal N"}], ["N", {"priority": "$p4", "parent": None}]])
+
+
+class PullRequestTests(unittest.TestCase):
+    """SPEC.md section 6.7: the goal page's Pull requests rows and the count line Home and the goal page share."""
+
+    def test_the_count_line_leaves_a_zero_out(self) -> None:
+        got = run('return [pulls.pullCountLine({ open: 2, draft: 1, merged: 5, closed: 0 }), pulls.pullCountLine({ open: 0, draft: 0, merged: 0, closed: 3 }), pulls.pullCountLine({ open: 0, draft: 0, merged: 0, closed: 0 }), pulls.pullCountLine(undefined)];')
+        self.assertEqual(got, ["2 open · 1 draft · 5 merged", "3 closed", "", ""])
+
+    def test_a_row_takes_a_read_over_the_stored_state(self) -> None:
+        got = run("""
+          const pull = { url: "https://github.com/example/onboarding/pull/13", repo: "example/onboarding", number: 13, workItem: "XW-0021", goal: "XW-0004", ref: { title: "Count", state: "open", kind: "pull", merged: false, draft: false }, fresh: false };
+          const merged = { title: "Count by state", state: "closed", kind: "pull", merged: true, draft: false };
+          return [pulls.pullRow(pull, undefined, ["example/onboarding"]), pulls.pullRow(pull, merged, ["example/onboarding"])];
+        """)
+        self.assertEqual(got[0], {"url": "https://github.com/example/onboarding/pull/13", "title": "Count", "name": "onboarding#13", "state": "open", "workItem": "XW-0021"})  # type: ignore[index]
+        self.assertEqual((got[1]["title"], got[1]["state"]), ("Count by state", "merged"))  # type: ignore[index]
+
+    def test_a_row_not_read_yet_shows_its_short_name_and_no_state(self) -> None:
+        got = run("""
+          const pull = { url: "https://github.com/example/billing/pull/4", repo: "example/billing", number: 4, workItem: "XW-0022", goal: "XW-0005", ref: null, fresh: false };
+          return [pulls.pullRow(pull, undefined, ["example/billing", "other/billing"]), pulls.countRows([{ state: null }, { state: "draft" }, { state: "merged" }])];
+        """)
+        self.assertEqual((got[0]["title"], got[0]["state"]), ("example/billing#4", None))  # type: ignore[index]
+        self.assertEqual(got[1], {"open": 0, "draft": 1, "merged": 1, "closed": 0})  # type: ignore[index]

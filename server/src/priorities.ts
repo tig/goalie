@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { ApiGoal, ApiPriority, ApiSummary, GoalDate, Health, PathToGreen, PrioritiesResponse, PtgStep } from "./api.ts";
 import { dateIn, day, daysBetween } from "./dates.ts";
 import { currentDate, goalDates, isOpen, OPEN_STATES, resolvedGoal, type State } from "./goal.ts";
+import { pullCounts, pullsReader } from "./pulls.ts";
 import { read, readAll } from "./read.ts";
 import type { Row } from "./rules.ts";
 
@@ -85,6 +86,7 @@ export function prioritiesView(db: DatabaseSync, orgUnit: string, todayIso: stri
   /** A sub-goal with no date of its own reads its parent's (D2). */
   const resolved = (goal: Row) => resolvedGoal(goal, getGoal);
   const started = startedAll(db, timeZone);
+  const pullsOf = pullsReader(db);
   const names = new Map(readAll(db, "actor").map((a) => [a.id as string, a.display_name as string]));
   const actor = (id: string) => ({ id, name: names.get(id) ?? id });
   const shown = (g: Row) => g.org_unit === org.id && g.level === org.level && (select.state as readonly unknown[]).includes(g.state);
@@ -107,6 +109,7 @@ export function prioritiesView(db: DatabaseSync, orgUnit: string, todayIso: stri
   const goalOf = (goal: Row, funded: boolean, parent?: Row): ApiGoal => {
     const health = (goal.health as Health) ?? null;
     const ptg = health === "RED" || health === "YELLOW" ? firstStep(goal.path_to_green, names) : undefined;
+    const pulls = pullsOf(goal.id as string);
     return {
       id: goal.id as string,
       version: goal.version as number,
@@ -118,6 +121,7 @@ export function prioritiesView(db: DatabaseSync, orgUnit: string, todayIso: stri
       started: started.get(goal.id as string) ?? todayIso,
       ...(ptg ? { ptg } : {}),
       counted: funded && !parent && goal.state === "In Progress",
+      ...(pulls.length ? { pulls: pullCounts(pulls) } : {}),
       children: (childrenOf.get(goal.id as string) ?? []).map((child) => goalOf(child, funded, goal)),
     };
   };

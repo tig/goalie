@@ -5,6 +5,7 @@ import { toApiWorkItem } from "./work.ts";
 import { above, changers, closesAs, closesAsPromoted, currentDate, mayChangeGoal, goalDates, isOpen, judgedDate, resolvedGoal, uncommittedDate, type State } from "./goal.ts";
 import { startedOf } from "./priorities.ts";
 import { githubRepos, reposOnGoal } from "./github.ts";
+import { pullsOnGoal } from "./pulls.ts";
 import { actorsById, countActivityRows, countEntityEvents, goalieOwner, milestonesOf, read, readAll, readEntityEvents, workItemsOn, type EntityRefs } from "./read.ts";
 import { goalLints, type Row } from "./rules.ts";
 
@@ -126,6 +127,7 @@ export function goalPage(db: DatabaseSync, id: string, me: string, today: string
     orgUnit: { id: stored.org_unit as string, name: (unit?.name as string) ?? (stored.org_unit as string), level: (unit?.level as string) ?? "" },
     subGoals,
     workItems,
+    pulls: on ? pullsOnGoal(db, id) : null,
     events,
     olderEvents: paged ? events[events.length - 1].sequence : null,
     eventCount,

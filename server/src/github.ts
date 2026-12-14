@@ -492,7 +492,7 @@ export function linkUrlRepo(link: string): string | undefined {
 }
 
 /** The pull request URL in canonical form, or undefined when link is not one. A trailing slash is the same pull request. */
-function canonicalPullUrl(link: string): string | undefined {
+export function canonicalPullUrl(link: string): string | undefined {
   const match = PULL_URL.exec(link);
   if (match === null) return undefined;
   return `https://github.com/${match[1]}/${match[2]}/pull/${match[3]}`;
@@ -631,7 +631,7 @@ function reposNamedOnGoal(workProduct: unknown): string[] {
 }
 
 /** The names compare without case. Other entries are not repositories. */
-function goalRepos(workProduct: unknown): Set<string> {
+export function goalRepos(workProduct: unknown): Set<string> {
   return new Set(reposNamedOnGoal(workProduct).map((repo) => repo.toLowerCase()));
 }
 
