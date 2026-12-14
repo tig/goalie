@@ -42,6 +42,7 @@ If you only read one section, read **§4 Rules**.
 | **Comment** | Prose you attach to any record. In this version a comment does not reply to another comment. |
 | **Version** | The version of a record a save was based on. The save names it. Docs keep older versions. |
 | **Feedback** | A note about GOALIE itself, filed as a public issue on the GOALIE repo with the page's address. Send it from the top bar's Feedback button, or right-click the thing it is about (on a phone, press and hold it) and choose Feedback... so the note names it. It never carries what you typed in a field. |
+| **Workspace** | One GOALIE deployment, as you see it. You can have several, each on its own server, with its own goals, its own owner, and its own sign-in. Add your other Workspaces under Workspaces... on your avatar's menu. The Workspace name in the top bar then opens a menu of them. |
 | ‹local terms› | ‹any renames or additions› |
 
 ## 3. Who does what

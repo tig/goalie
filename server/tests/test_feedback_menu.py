@@ -288,7 +288,7 @@ NEW_GOAL_FORM = scenario("""
 """, ready=".ownerpick select")
 
 
-# Escape while feedback is open on Github... closes feedback only. A second Escape closes the owner menu.
+# Escape while feedback is open on the owner menu's first item, Workspaces..., closes feedback only. A second Escape closes the owner menu.
 OWNER_ESCAPE = scenario("""
   const button = document.querySelector(".me button.av");
   if (!button) return { error: "no owner button" };
@@ -325,10 +325,10 @@ class OwnerMenuEscapeTests(unittest.TestCase):
             cls.result = open_page(1280, OWNER_ESCAPE)
 
     def test_escape_closes_feedback_then_the_owner_menu(self) -> None:
-        """The first Escape closes feedback and returns to Github.... The second closes the owner menu and returns to the avatar."""
+        """The first Escape closes feedback and returns to Workspaces... The second closes the owner menu and returns to the avatar."""
         got = self.result
         self.assertNotIn("error", got, got)
-        self.assertEqual(got["afterFirst"], {"feedback": False, "owner": True, "role": "menuitem", "text": "Github..."})
+        self.assertEqual(got["afterFirst"], {"feedback": False, "owner": True, "role": "menuitem", "text": "Workspaces..."})
         self.assertEqual(got["afterSecond"], {"owner": False, "label": got["label"], "same": True})
 
 

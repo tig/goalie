@@ -175,6 +175,15 @@ MG3. Priority is the title of the Priority the goal serves: its own, else its ne
 MG4. On a phone each row is the summary, full width and wrapping, then a line of Priority, health, and Date Type. State, Promotion Milestone, and PTG are on the goal page.
 MG5. With no open goal, the page reads "You own no open goals."
 
+## Top bar
+
+TB1. The top bar names this Workspace after the brand, as "/ ‹name›": the owner setting `workspace_name`, else the root org unit's name (SPEC.md §8.2, §12). With no other Workspace in the person's list it is plain text. Why: Chelsea has two GOALIE servers and no way to move between them (2026-12-14).
+TB2. With other Workspaces in the list, the name is a button with a down chevron. It opens a menu: this Workspace first, with a check and `aria-current`, then each other one by its name, as a plain link to its address. A link opens in the same tab, and its address is its tooltip.
+TB3. A top bar menu (the Workspace name and the avatar) takes focus on its first item when it opens. Up and Down move between items. Escape and Tab close it and put focus back on its button. A click outside, or on an item, closes it. Escape inside an open Feedback menu closes only that menu.
+TB4. Every human's avatar is a button that opens a menu: Workspaces..., then Github... for the GOALIE owner only. An agent keeps the plain avatar with its name tooltip.
+TB5. Workspaces... opens the list at `/workspaces`: this Workspace's name, then each other Workspace as its name (a link) over its address, with Remove. The add row is Name and Address, then Add. 400 ms after the last change the page asks the server with `check: true`, shows a refusal in red under the row, and keeps Add off until the server takes the entry. With an empty list it reads "None yet."
+TB6. On a phone the Workspace name leaves the top bar, as the org name did (test_top_bar_phone.py). The Workspaces list, from the avatar's menu, links to each other Workspace.
+
 ## Access
 
 28. Text meets 4.5:1 contrast. No text is below 11 px, and body text is 12 px or more.

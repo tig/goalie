@@ -130,6 +130,7 @@ The User's Manual ([§11 (User's Manual)](#s11)) repeats these definitions, so t
 | **Comment** | Prose an actor attaches to any entity in the data model ([§6 (Data model)](#s6)). It is not its own entity. It is recorded as an Event ([§6.6 (Events)](#s6-6)). In the first version a comment does not reply to another comment. Later, a comment may name the comment it replies to. Threaded comments are not required now. |
 | **Version** | The version of an entity a write read. A committed write advances the version. A write names the version it read ([§6 (Data model)](#s6)). A Doc keeps a version history ([§6.5 (Doc)](#s6-5)). |
 | **Feedback** | A note a signed-in person sends about GOALIE itself. It is filed as a public issue on the GOALIE repo, with the page's address. The top bar's Feedback button sends it about the page. A right-click anywhere in GOALIE, except in a text field, opens GOALIE's menu in place of the browser's, and its Feedback... sends it about the element that was right-clicked: its name, id, kind, and the names around it. The element is the smallest one that names itself: a goal, a Priority, a field, a section, an Activity entry, a work item, an actor, or a button or link (tig/goalie#68). In a form being edited, it is about the form, by the form's own name. It never carries typed text or a field's value. The words on screen, picked by Tig on 2026-10-31 or derived from his: `Feedback`, `Feedback...`, `Send feedback`, `About: ‹name› (‹kind›)`, `What is the issue? The page's address and details of where your cursor is go with your note.`, `Send`, `Close`, `Sending.`, `Filed as issue #N`, `Filed.`, `Describe the issue, then send it.`, `Sign in again, then send your issue.`, `The feedback service refused this page. Your issue was not sent.`, `Too many issues in one minute. Wait a minute, then send it again.`, `Feedback is not available. Your issue was not sent.`, `GOALIE could not reach the server. Your issue was not sent.`, `Your issue was not sent (status N).` |
+| **Workspace** | One GOALIE deployment, as a person sees it. A person can have several, each on its own server, with its own goals, its own owner, and its own sign-in. A Workspace holds no other Workspace's goals. |
 
 ## 5. Date types and the promotion rule
 <a id="s5"></a>
@@ -385,6 +386,7 @@ A view is a screen a human opens in the app, and a saved definition of which goa
 - **Live updates:** A committed change appears in every open view that shows it within the configured time (invariant). The default is 1 s ([§12 (Configuration)](#s12)).
 - **Resume:** A client that reconnects resumes from the last sequence number it received (invariant, [§6.6 (Events)](#s6-6)). It receives every Event with a greater sequence, so it misses nothing (invariant).
 - **Presence:** A view shows the Presence of every actor viewing or editing an entity it shows, human or agent (invariant).
+- **Workspaces:** The top bar names this Workspace. With other Workspaces in the person's user settings, that name opens a menu of them. Picking one opens its address. Workspaces... on the menu from the avatar opens the list, where the person adds a name and an address, and removes one. An address must start with `https://`, or be an `http://` address on `localhost` or `127.0.0.1`. A name is 1 to 40 characters. The list holds at most 12, and no address twice. A save that breaks one of these is refused with the reason. The list is the person's own. Changing it is not shown to anyone else. No Workspace reads another Workspace.
 
 ### 8.3 Rollups and fitness functions
 <a id="s8-3"></a>
@@ -491,6 +493,7 @@ Settings are of two kinds. Owner settings belong to the deployment. User setting
 | Who can correct an Original Committed Date | GOALIE owner only, with reason (or no one) |
 | Lints enabled | All in [§6.1 (Goal)](#s6-1) |
 | Time for a committed change to reach every open view | 1 s |
+| Workspace name (`workspace_name`): what the top bar calls this Workspace ([§8.2 (Views)](#s8-2)). Short text, 1 to 40 characters. | The root org unit's name |
 
 The invariants in [§2 (Rule tiers)](#s2) aren't configuration. A deployment that turns them off isn't running GOALIE.
 
@@ -500,6 +503,7 @@ The invariants in [§2 (Rule tiers)](#s2) aren't configuration. A deployment tha
 |---|---|
 | Favorite views | None beyond the standard views ([§8.2 (Views)](#s8-2)). The user may mark views as favorites. |
 | Appearance | Light. The user may choose dark. |
+| Workspaces (`workspaces`) | Empty. A list of `{ name, url }`: the person's other Workspaces ([§8.2 (Views)](#s8-2)). |
 
 ## 13. Requirements for an implementation
 <a id="s13"></a>

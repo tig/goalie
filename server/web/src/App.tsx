@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ApiError, ApiGoal, GoalPageResponse, GoalsResponse, Health, PrioritiesResponse } from "../../src/api.ts";
 import { monthYear } from "../../src/dates.ts";
 import { labelSizers, rangeLabel } from "./model/labels.ts";
@@ -12,18 +12,19 @@ import { getJson, postCommands, useJson } from "./data.ts";
 import { Cards, HealthCounts } from "./Cards.tsx";
 import { CalendarView } from "./CalendarView.tsx";
 import { ListView } from "./ListView.tsx";
-import { Avatar, avatarStyle, BRAND } from "./parts.tsx";
+import { Avatar, BRAND } from "./parts.tsx";
 import { Search } from "./Search.tsx";
 import { TimelineView } from "./TimelineView.tsx";
-import { useDismiss, usePhone, useScreen } from "./useScreen.ts";
+import { usePhone, useScreen } from "./useScreen.ts";
 import { GoalPage } from "./GoalPage.tsx";
 import { NewGoal } from "./NewGoal.tsx";
 import { WorkItemPage } from "./WorkItemPage.tsx";
 import { WorkPage } from "./WorkPage.tsx";
 import { MyGoalsPage, NotInView } from "./MyGoalsPage.tsx";
 import { GitHubPage } from "./GitHubPage.tsx";
+import { AvatarMenu, WorkspaceName } from "./TopMenu.tsx";
+import { WorkspacesPage } from "./WorkspacesPage.tsx";
 import { Feedback } from "./Feedback.tsx";
-import { encodeFocus, FEEDBACK_CHROME } from "./model/feedback.ts";
 import { backPath, MY_GOALS_PATH, newGoalPath, workPath } from "./model/route.ts";
 import { homeSearch, Link, rememberHome, useRoute } from "./router.tsx";
 
@@ -44,7 +45,7 @@ async function load(): Promise<Load> {
 /** The top bar's pages: Home, My goals, and Work items. The one you are on is filled. */
 function TopTabs() {
   const route = useRoute();
-  const homeOff = route.page === "work" || route.page === "workitem" || route.page === "github" || route.page === "mine";
+  const homeOff = route.page === "work" || route.page === "workitem" || route.page === "github" || route.page === "mine" || route.page === "workspaces";
   return (
     <nav className="toptabs" aria-label="Pages">
       <Link to={backPath(route.page === "home" ? location.search : homeSearch())} className={`tab${homeOff ? " off" : ""}`}>
@@ -60,44 +61,13 @@ function TopTabs() {
   );
 }
 
-/** Github... on the GOALIE owner's avatar. It opens the GitHub page. Anyone else keeps the name tooltip. Tab closes the menu from the avatar. */
-function OwnerMenu({ actor }: { actor: PrioritiesResponse["me"] }) {
-  const route = useRoute();
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLSpanElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const close = useCallback((reason?: "escape" | "pointer") => {
-    // The feedback menu is newer, so its Escape runs after this one. Ignore the key while that menu is open.
-    if (reason === "escape" && document.querySelector(`${FEEDBACK_CHROME}[role=menu]`)) return;
-    if (reason === "escape") button.current?.focus();
-    setOpen(false);
-  }, []);
-  useDismiss(open, [box], close);
-  useEffect(() => {
-    if (open) box.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-  }, [open]);
-  return (
-    <span className="me" ref={box}>
-      <button ref={button} type="button" className="av" style={avatarStyle(actor.id)} data-focus={encodeFocus({ kind: "actor", id: actor.id, label: actor.name })} aria-label={actor.name} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        {actor.name.slice(0, 1)}
-      </button>
-      {open && (
-        <div className="ctxmenu usermenu" role="menu" aria-label={actor.name} onKeyDown={(e) => { if (e.key === "Tab") { button.current?.focus(); close(); } }}>
-          <Link to="/github" role="menuitem" aria-current={route.page === "github" ? "page" : undefined} onClick={close}>
-            Github...
-          </Link>
-        </div>
-      )}
-    </span>
-  );
-}
-
 function TopBar({ data }: { data?: PrioritiesResponse }) {
   return (
     <header className="top">
       <span className="logo">{BRAND.mark}</span>
       <span className="brand">{BRAND.app}</span>
-      {data && <span className="org">/ {data.org.name}</span>}
+      {/* SPEC.md §8.2: the top bar names this Workspace. With other Workspaces in the person's list, the name opens a menu of them (rule TB1). */}
+      {data && <WorkspaceName name={data.workspaceName} others={data.userSettings?.workspaces ?? []} />}
       {data && <TopTabs />}
       {/* Feedback is in the top bar on every page, before New goal (#56). */}
       <Feedback />
@@ -110,7 +80,7 @@ function TopBar({ data }: { data?: PrioritiesResponse }) {
           <span className="topnewword">New goal</span>
         </Link>
       )}
-      {data && (data.goalieOwner ? <OwnerMenu actor={data.me} /> : (
+      {data && (data.userSettings || data.goalieOwner ? <AvatarMenu data={data} /> : (
         <span className="me">
           <Avatar actor={data.me} />
         </span>
@@ -207,6 +177,8 @@ function Pages({ data, reload }: { data: PrioritiesResponse; reload: () => void 
         <MyGoalsPage />
       ) : route.page === "github" ? (
         <GitHubPage />
+      ) : route.page === "workspaces" ? (
+        <WorkspacesPage data={data} reload={reload} />
       ) : (
         <Home data={data} reload={reload} />
       )}

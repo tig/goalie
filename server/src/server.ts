@@ -23,6 +23,7 @@ import { goalieOwner, read } from "./read.ts";
 import { mayRankPriorities } from "./rules.ts";
 import { openStore } from "./store.ts";
 import { workItemPage, workQueue } from "./work.ts";
+import { workspacesView } from "./workspaces.ts";
 import { write } from "./write.ts";
 
 /** The media types of the files a Vite build writes. */
@@ -127,7 +128,7 @@ export function createApp(db: DatabaseSync, issuers: Issuer[], webDist: string =
     const me = c.get("actor");
     const owner = goalieOwner(db);
     const mayRank = mayRankPriorities(me.id, owner, read(db, "org_unit", unit()));
-    return c.json<PrioritiesResponse>({ ...prioritiesView(db, unit(), ...todayAndZone(db)), me, mayRank, goalieOwner: me.id === owner });
+    return c.json<PrioritiesResponse>({ ...prioritiesView(db, unit(), ...todayAndZone(db)), me, mayRank, goalieOwner: me.id === owner, ...workspacesView(db, me.id) });
   });
   app.get("/api/github/status", (c) => {
     if (c.get("actor").id !== goalieOwner(db)) return refuse(c, 403, "forbidden", "only the GOALIE owner can see GitHub");

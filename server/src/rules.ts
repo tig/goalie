@@ -182,6 +182,50 @@ function checkPriority(store: Lookup, priority: Row): Violation[] {
     : [{ rule: "no-rank-ties", message: `${priority.id}: rank ${priority.rank} is already held by ${tied[0].id}.`, field: "rank" }];
 }
 
+/** The most Workspaces one list holds, and the longest name (SPEC.md §8.2, §12). */
+export const MAX_WORKSPACES = 12;
+export const MAX_WORKSPACE_NAME = 40;
+
+/** A Workspace address is https, or http on this machine (SPEC.md §8.2). A link to anything else is refused, so a list cannot hold a script or a plain-text address. */
+function isWorkspaceAddress(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    if (url.username !== "" || url.password !== "") return false;
+    return url.protocol === "https:" || (url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1"));
+  } catch {
+    return false;
+  }
+}
+
+/** A short name: text, not blank, at most MAX_WORKSPACE_NAME characters. */
+const isWorkspaceName = (value: unknown) => typeof value === "string" && value.trim() !== "" && [...value].length <= MAX_WORKSPACE_NAME;
+
+/** The user setting workspaces: at most 12 entries, each only a name and an address, and no address twice (SPEC.md §8.2, §12). */
+function checkWorkspaces(list: unknown): Violation[] {
+  const refuse = (message: string) => [{ rule: "workspaces", message, field: "workspaces" }];
+  if (!Array.isArray(list)) return refuse("Workspaces is a list of names and addresses.");
+  if (list.length > MAX_WORKSPACES) return refuse(`A list holds at most ${MAX_WORKSPACES} Workspaces.`);
+  const seen = new Set<string>();
+  for (const entry of list as unknown[]) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry) || Object.keys(entry).some((k) => k !== "name" && k !== "url")) return refuse("A Workspace is a name and an address.");
+    const { name, url } = entry as Row;
+    if (!isWorkspaceName(name)) return refuse(`A Workspace needs a name of 1 to ${MAX_WORKSPACE_NAME} characters.`);
+    if (!isWorkspaceAddress(url)) return refuse("An address must start with https://, or be an http:// address on localhost or 127.0.0.1.");
+    const key = new URL(url as string).href;
+    if (seen.has(key)) return refuse(`${String(url)} is in the list already.`);
+    seen.add(key);
+  }
+  return [];
+}
+
+/** The owner setting workspace_name, when set, is a short name (SPEC.md §12). */
+function checkWorkspaceName(settings: unknown): Violation[] {
+  if (typeof settings !== "object" || settings === null || !Object.hasOwn(settings, "workspace_name")) return [];
+  if (isWorkspaceName((settings as Row).workspace_name)) return [];
+  return [{ rule: "workspace-name", message: `The Workspace name is 1 to ${MAX_WORKSPACE_NAME} characters.`, field: "settings" }];
+}
+
 /** Check one written entity, and every goal whose rules read it. */
 export function checkWrite(store: Lookup, kind: string, row: Row): Violation[] {
   switch (kind) {
@@ -204,6 +248,10 @@ export function checkWrite(store: Lookup, kind: string, row: Row): Violation[] {
       return checkPriority(store, row);
     case "work_item":
       return checkWorkItem(store, row);
+    case "user_settings":
+      return checkWorkspaces(row.workspaces);
+    case "owner_settings":
+      return checkWorkspaceName(row.settings);
     default:
       return [];
   }

@@ -13,12 +13,12 @@ import { DEFAULTS, inTransaction, write, type Command, type WriteResult } from "
  * The MCP route will call runCommands too.
  */
 
-/** Only goals and work items are written through the API in the MLP (E-10), and, for arranging on Home, a Priority's rank and a new Priority for one goal (rule 35b). */
+/** Only goals and work items are written through the API in the MLP (E-10), and, for arranging on Home, a Priority's rank and a new Priority for one goal (rule 35b), and a person's own Workspaces (SPEC.md §8.2). */
 // The contract names an update for every kind the API writes, so the app can send it (f55879d left priority out).
-const API_KINDS = ["goal", "work_item", "priority"] as const satisfies readonly Extract<ApiCommand, { op: "update" }>["kind"][];
+const API_KINDS = ["goal", "work_item", "priority", "user_settings"] as const satisfies readonly Extract<ApiCommand, { op: "update" }>["kind"][];
 
 /** The fields that hold a goal key, so a ref may stand there. A ref anywhere else is plain text. */
-const KEY_FIELDS: Record<(typeof API_KINDS)[number], readonly string[]> = { goal: ["promotion_milestone", "parent", "priority"], work_item: ["goal"], priority: [] };
+const KEY_FIELDS: Record<(typeof API_KINDS)[number], readonly string[]> = { goal: ["promotion_milestone", "parent", "priority"], work_item: ["goal"], priority: [], user_settings: [] };
 
 /** A re-rank swaps ranks one command at a time, so a tie is checked once the batch ends (checkRanks). */
 const DEFERRED: Partial<Record<string, readonly string[]>> = { priority: ["no-rank-ties"] };
@@ -184,6 +184,8 @@ function resolve(at: number, raw: unknown, ids: Record<Ref, string>, refused: Se
     throw bad(at, "api-kind: through the API a Priority takes an update of its rank or cut_line, a retire, or a create with org_unit, period, rank, title, and an optional cut_line");
   }
   if (kind === "priority" && raw.op === "update" && isObject(raw.fields) && "status" in raw.fields && raw.fields.status !== "Retired") throw bad(at, "api-kind: through the API a Priority's status changes only to Retired");
+  // SPEC.md §8.2: the app writes a person's Workspaces. Their other user settings have no screen yet, and a comment on settings means nothing.
+  if (kind === "user_settings" && (raw.op === "comment" || priorityFields !== "workspaces")) throw bad(at, "api-kind: through the API user settings take only workspaces");
   if (raw.op === "comment") return { op: "comment", kind, id: key(raw.id) as string, text: raw.text as string };
   if (raw.op === "create" && raw.ref !== undefined && (!isRef(raw.ref) || raw.ref in ids || refused.has(raw.ref))) throw bad(at, `ref ${String(raw.ref)} must be "$" and a word, used once`);
   if (raw.fields !== undefined && !isObject(raw.fields)) throw bad(at, "fields is a JSON object");

@@ -4,6 +4,8 @@
 
 **Date:** 2026-10-01
 
+**Amended:** 2026-12-14. The owner setting `workspace_name` names this Workspace in the top bar. The default is the root org unit's name. The user setting `workspaces` is the person's list of other Workspaces, each a name and an address. The default is empty. It is a column of the user-settings row. A file made before it gains the column with the empty list when the server opens it. The top bar reads both on `GET /api/priorities`, and only the signed-in person's list.
+
 ## Context
 
 [#21 (Stage 0.1: Architecture decision records)](https://github.com/tig/goalie/issues/21) requires owner settings and user settings to stay apart.

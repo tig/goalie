@@ -35,5 +35,18 @@ class DatabasePathTests(unittest.TestCase):
                 self.assertEqual(now.execute("SELECT title, start_date, description FROM work_item").fetchall(), [("Old row", None, None)])
 
 
+    def test_a_file_from_before_workspaces_gains_an_empty_list_and_keeps_its_user_settings(self) -> None:
+        """SPEC.md §12: workspaces is a user setting, default empty. A deployment's file made before it still opens, with its rows."""
+        with tempfile.TemporaryDirectory() as scratch:
+            database = Path(scratch) / "old.db"
+            with sqlite3.connect(database) as old:
+                old.execute("CREATE TABLE user_settings (id TEXT PRIMARY KEY, version INTEGER NOT NULL, favorite_views TEXT NOT NULL, appearance TEXT NOT NULL CHECK (appearance IN ('light', 'dark')))")
+                old.execute("INSERT INTO user_settings VALUES ('jane', 3, '[]', 'dark')")
+            with running_server(database) as (proc, port):
+                self.assertEqual(get(proc, port, "/health").status, 200)
+            with sqlite3.connect(database) as now:
+                self.assertEqual(now.execute("SELECT id, version, appearance, workspaces FROM user_settings").fetchall(), [("jane", 3, "dark", "[]")])
+
+
 if __name__ == "__main__":
     unittest.main()

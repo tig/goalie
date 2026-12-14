@@ -27,7 +27,7 @@ export const ENTITIES = {
   work_item: { prefix: "WI", fields: ["goal", "title", "owner", "status", "start_date", "due_date", "links", "description"], json: ["links"], bool: [] },
   draft: { prefix: "DRAFT", fields: ["entity", "actor", "base_version", "change", "reason"], json: ["change"], bool: [] },
   owner_settings: { prefix: "OWNER", fields: ["owner", "settings"], json: ["settings"], bool: [] },
-  user_settings: { prefix: "USER", fields: ["favorite_views", "appearance"], json: ["favorite_views"], bool: [] },
+  user_settings: { prefix: "USER", fields: ["favorite_views", "appearance", "workspaces"], json: ["favorite_views", "workspaces"], bool: [] },
 } as const satisfies Record<string, { prefix: string; fields: readonly string[]; json: readonly string[]; bool: readonly string[] }>;
 
 export type Kind = keyof typeof ENTITIES;
