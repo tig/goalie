@@ -89,7 +89,7 @@ function Queues({ work, reload, single }: { work: WorkResponse; reload: () => vo
                   <Link to={workItemPath(i.id)} className="wname" title={nameHover(i.id)}>{i.title}</Link>
                   {/* W8: the title opens the page, so a #N in it is its own link after the title, as in the editor. */}
                   <TitleBits title={i.title} goal={i.goal} repos={work.githubScope} revision={workRefRevision(work.items)} linksOnly />
-                  <IssueLinks links={i.links} goal={i.goal} revision={workRefRevision(work.items)} />
+                  <IssueLinks links={i.links} goal={i.goal} revision={workRefRevision(work.items)} own={i.title} />
                   {descriptionLine(i.description) && <span className="wdesc">{descriptionLine(i.description)}</span>}
                   {mayEditWorkItem(work.me, i) && <Pencil label={`Edit ${i.title}`} onClick={() => { setCommenting(null); setSaid(null); setEditing(editing === i.id ? null : i.id); }} />}
                   <Bubble label={`Comment on ${i.title}`} onClick={() => { setEditing(null); setSaid(null); setCommenting(commenting === i.id ? null : i.id); }} />

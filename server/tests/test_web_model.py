@@ -1090,6 +1090,14 @@ class MarkdownTests(unittest.TestCase):
         got = run('return [markdown.refLabel("factory#172", { title: "Ship the gate", state: "open" }), markdown.refLabel("factory#172", null), markdown.refLabel("factory#172", { title: "Ship the gate", state: "closed" })];')
         self.assertEqual(got, ["factory#172 Ship the gate open", "factory#172", "factory#172 Ship the gate closed"])
 
+    def test_a_ref_with_the_work_items_own_title_shows_only_the_short_name_and_the_state(self) -> None:
+        """The title is not said twice on a work row. Trimmed and without case is the same title. A different title keeps the label."""
+        found = '{ title: "Shorten the onboarding checklist", kind: "pull", merged: false, draft: false, state: "open" }'
+        owns = ["Shorten the onboarding checklist", "  shorten THE onboarding checklist ", "Shorten the checklist", ""]
+        got = run("return [" + ", ".join(f"markdown.refLabel(\"onboarding#12\", {found}, {json.dumps(o)})" for o in owns) + "];")
+        self.assertEqual(got, ["onboarding#12 open", "onboarding#12 open", "onboarding#12 Shorten the onboarding checklist open", "onboarding#12 Shorten the onboarding checklist open"])
+        self.assertTrue(run('return markdown.sameTitle(" Ship it ", "ship IT");'))
+
     def test_a_ref_label_says_merged_or_draft_for_a_pull_request(self) -> None:
         """GitHub's words (issue #109): a merged pull request is merged, an open draft is draft, a closed draft is closed."""
         pull = '{ title: "Ship the cache", kind: "pull", merged: %s, draft: %s, state: "%s" }'
@@ -1231,7 +1239,7 @@ class MarkdownTests(unittest.TestCase):
         self.assertEqual(got[0], "WI-0001:Backlog")
         self.assertNotEqual(got[1], got[0])
         work = (MODEL.parent / "WorkPage.tsx").read_text(encoding="utf-8")
-        self.assertIn("<IssueLinks links={i.links} goal={i.goal} revision={workRefRevision(work.items)} />", work)
+        self.assertIn("<IssueLinks links={i.links} goal={i.goal} revision={workRefRevision(work.items)} own={i.title} />", work)
 
     def test_a_formatted_link_keeps_its_children(self) -> None:
         """A formatted link keeps its child spans. The title and the state word follow them. A work item's links stay plain."""

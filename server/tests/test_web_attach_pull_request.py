@@ -79,8 +79,11 @@ PICK = scenario("""
   const offered = [...menu.querySelectorAll("[role=menuitem]")].map((b) => b.textContent);
   await click(menu.querySelector("[role=menuitem]"));
   await wait(() => !document.querySelector("section[aria-label='Attach pull request']"));
-  await sleep(300);
-  return { attach: true, field: true, menu: true, offered, filed: await holding() };
+  const row = await wait(() => [...document.querySelectorAll(".wrow2")].find((r) => r.querySelector(`a.wissue[href="${PULL}"]`)?.textContent.includes(" open")));
+  const name = row?.querySelector(".wname");
+  const link = row?.querySelector(`a.wissue[href="${PULL}"]`);
+  const shown = row ? { cut: name.scrollWidth > name.clientWidth, link: link.textContent, label: link.getAttribute("aria-label") } : null;
+  return { attach: true, field: true, menu: true, offered, filed: await holding(), shown };
 """)
 
 # The same pull request again, pasted this time, is offered with its title. Picking it files nothing and names the work item that holds it.
@@ -162,6 +165,10 @@ class AttachPullRequestTests(unittest.TestCase):
     def test_a_pasted_pull_request_url_is_offered_with_its_title(self) -> None:
         self.assertTrue(self.again["menu"], self.again)
         self.assertEqual(self.again["offered"], [f"Pull request{TITLE}"])
+
+    def test_the_new_row_says_the_title_once_and_does_not_cut_it(self) -> None:
+        """The link repeats no title that is the work item's own: it reads onboarding#12 open, and its accessible name keeps the title."""
+        self.assertEqual(self.pick["shown"], {"cut": False, "link": "onboarding#12 open", "label": f"onboarding#12 {TITLE} open"})
 
     def test_a_second_pick_of_the_same_pull_request_files_nothing(self) -> None:
         self.assertTrue(self.again["menu"], self.again)

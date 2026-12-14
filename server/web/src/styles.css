@@ -398,6 +398,7 @@ button.chev:hover{background:var(--grid);color:var(--ink)}
 .panel textarea.wdescbox{min-height:64px;resize:vertical}
 .wname{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wissues{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0;flex:1 1 8em;margin-left:8px}
+.wissues.short{flex:0 1 auto}
 .wissue{min-width:0;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
 .wissue:hover{text-decoration:underline}
 @media (pointer:coarse){.wissue{display:inline-flex;align-items:center;box-sizing:border-box;min-width:44px;min-height:44px}}
