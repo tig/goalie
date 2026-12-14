@@ -491,6 +491,7 @@ Settings are of two kinds. Owner settings belong to the deployment. User setting
 | Who can correct an Original Committed Date | GOALIE owner only, with reason (or no one) |
 | Lints enabled | All in [§6.1 (Goal)](#s6-1) |
 | Time for a committed change to reach every open view | 1 s |
+| Skin (`skin`): the look of every screen, `default` or `glass` (light glass panels on a soft page). A skin changes colors, shadows, and corners, and no layout or function. Any other value is refused. | `default` |
 
 The invariants in [§2 (Rule tiers)](#s2) aren't configuration. A deployment that turns them off isn't running GOALIE.
 

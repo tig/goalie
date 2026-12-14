@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { isSkin, type Skin } from "./brand.ts";
 import { dateIn, isDate } from "./dates.ts";
 import { read, rootOrgUnit } from "./read.ts";
 
@@ -33,6 +34,12 @@ function knownZone(zone: unknown): string | undefined {
 export function configuredTimeZone(db: DatabaseSync): string {
   const settings = read(db, "owner_settings", "owner")?.settings as Record<string, unknown> | undefined;
   return knownZone(settings?.time_zone) ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** The owner setting `skin`, else default (SPEC.md §12). */
+export function configuredSkin(db: DatabaseSync): Skin {
+  const skin = (read(db, "owner_settings", "owner")?.settings as Record<string, unknown> | undefined)?.skin;
+  return isSkin(skin) ? skin : "default";
 }
 
 /** GOALIE_TODAY (YYYY-MM-DD) pins today, for tests. The process checks it once at start (checkConfiguration). */

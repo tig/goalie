@@ -461,6 +461,18 @@ class WritePathTests(unittest.TestCase):
         self.assertIn("owner-settings", [v["rule"] for v in result.get("violations", [])], result)
         self.ok(update("owner_settings", "owner", 1, {"settings": {"goal_key_prefix": "EX"}}))
 
+    def test_only_the_goalie_owner_sets_a_known_skin(self) -> None:
+        # SPEC.md §12: the owner setting skin is default or glass.
+        self.ok(create("actor", "tig", {"kind": "human", "display_name": "Tig"}))
+        self.ok(create("owner_settings", "owner", {"owner": JANE, "settings": {}}))
+        result = self.store.write("tig", update("owner_settings", "owner", 1, {"settings": {"skin": "glass"}}))
+        self.assertIn("owner-settings", [v["rule"] for v in result.get("violations", [])], result)
+        self.rejected(update("owner_settings", "owner", 1, {"settings": {"skin": "neon"}}), "known-skin")
+        self.rejected(update("owner_settings", "owner", 1, {"settings": {"skin": True}}), "known-skin")
+        self.ok(update("owner_settings", "owner", 1, {"settings": {"skin": "glass"}}))
+        self.ok(update("owner_settings", "owner", 2, {"settings": {"skin": "default"}}))
+        self.assertEqual(self.store.read("owner_settings", "owner")["settings"], {"skin": "default"})
+
     def test_a_human_writes_only_their_own_user_settings(self) -> None:
         self.ok(create("actor", "tig", {"kind": "human", "display_name": "Tig"}))
         self.ok(create("actor", "bot", {"kind": "agent", "display_name": "Bot", "operator": JANE}))

@@ -17,6 +17,24 @@
 --radius-panel:14px;--radius-menu:12px;--radius-logo:11px;--radius-control:10px;--radius-chip:9px;--radius-item:8px;
 --shadow-card:0 1px 2px var(--shadow),0 4px 16px var(--shadow);--shadow-card-hover:0 2px 4px var(--shadow),0 10px 24px rgba(47,58,51,.09);--shadow-tab:0 1px 2px rgba(47,58,51,.14);
 --shadow-pop:0 8px 28px var(--tip-shadow);--shadow-menu:0 6px 20px var(--tip-shadow);--shadow-list:0 1px 2px var(--shadow),0 8px 28px var(--tip-shadow);--shadow-note:0 8px 24px rgba(31,45,38,.16);--shadow-pin:10px 0 10px -10px var(--tip-shadow)}
+/*
+ * The skin glass (owner setting skin, SPEC.md §12): token values only. The server sets data-skin on :root before the first paint.
+ * Light glass panels on a soft page. --card is 60% white. --bar is 75% white with a blur, so text keeps 4.5:1 over the darkest page and over ink under the bar.
+ * Text tokens on --card meet 4.5:1 over the lightest page (#eef1f8) and the darkest (the lavender color at its peak). The lowest is 5.15:1, --mute on --bar over ink.
+ */
+:root[data-skin="glass"]{
+--ground:#eef1f8;--card:rgba(255,255,255,.6);--ink:#1d1d1f;--mute:#4a4a55;--line:rgba(29,29,31,.08);--grid:rgba(29,29,31,.05);--sub-bg:rgba(255,255,255,.5);--control:rgba(29,29,31,.06);--cut:rgba(29,29,31,.16);
+--brand:#e6e0ff;--brand-ink:#3b2a99;--primary:#1d1d1f;--primary-ink:#ffffff;--link:#2556c4;--today:#6e56cf;--today-ink:#ffffff;--focus:#2f6fdb;
+--shadow:rgba(40,40,80,.06);
+--red-bg:#fde0e1;--red-ink:#a12227;--red:#d93d42;--yellow-bg:#fdecc8;--yellow-ink:#7a4f00;--yellow:#d98a00;--green-bg:#d5f1e3;--green-ink:#1f6b45;--green:#30a46c;--none-bg:#eceef3;--none:#a9adb8;
+--ahead:#e3e6f0;--ambition:#2f6fdb;--ambition-line:#a9c2f0;--ambition-ink:#2552b0;--fantasy:#7c69d6;--fantasy-line:#cfc6f2;--fantasy-ink:#4c36a8;--ambition-bg:#e3ecfc;--fantasy-bg:#ece8ff;
+--hover:#f1f2f7;--tip-bg:#1d1d1f;--tip-ink:#ffffff;--tip-shadow:rgba(40,40,80,.2);
+--radius:24px;--yellow-tint:#fff8e6;--red-tint:#fff1f1;--green-tint:#eefaf3;
+--page:radial-gradient(circle 560px at 12% 4%,rgba(217,212,255,.9),transparent) fixed,radial-gradient(circle 520px at 64% -4%,rgba(200,240,224,.9),transparent) fixed,radial-gradient(circle 520px at 88% 86%,rgba(220,232,255,.85),transparent) fixed,radial-gradient(circle 460px at 22% 92%,rgba(237,231,255,.8),transparent) fixed,var(--ground);
+--bar:rgba(255,255,255,.75);--solid:#f8f9fc;--blur:blur(28px) saturate(180%);--press:rgba(29,29,31,.1);--pm-bg:#ece8ff;
+--radius-panel:18px;--radius-menu:16px;--radius-logo:12px;--radius-control:12px;--radius-chip:10px;--radius-item:10px;
+--shadow-card:inset 0 0 0 1px rgba(255,255,255,.75),inset 0 1px 0 rgba(255,255,255,.9),0 10px 30px rgba(40,40,80,.08);--shadow-card-hover:inset 0 0 0 1px rgba(255,255,255,.85),inset 0 1px 0 rgba(255,255,255,.9),0 14px 36px rgba(40,40,80,.12);--shadow-tab:0 1px 3px rgba(40,40,80,.12);
+--shadow-pop:0 18px 50px rgba(40,40,80,.2);--shadow-menu:0 12px 36px rgba(40,40,80,.18);--shadow-list:inset 0 0 0 1px rgba(255,255,255,.8),0 18px 50px rgba(40,40,80,.18);--shadow-note:0 18px 50px rgba(40,40,80,.18);--shadow-pin:10px 0 10px -10px rgba(40,40,80,.12)}
 html{scrollbar-gutter:stable}
 body{cursor:default;margin:0;background:var(--page);color:var(--ink);font:14px/1.4 var(--font);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}
 .top,.cards,.board,.legend,.signin,.tip{user-select:none;-webkit-user-select:none}
