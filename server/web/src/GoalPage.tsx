@@ -4,7 +4,7 @@ import { shortDate } from "../../src/dates.ts";
 import { getJson, postCommands, useJson } from "./data.ts";
 import { AddSubGoal, AddWorkItem, CommentWorkItem, EditWorkItem, useStatus } from "./GoalAdd.tsx";
 import { Crumbs, Props } from "./GoalSide.tsx";
-import { ClosePanel, CompletePanel, DescriptionPanel, HealthPanel, PromotePanel, PullInPanel, PursuePanel, SlipPanel, type Done, type PanelName } from "./GoalPanels.tsx";
+import { ClosePanel, CompletePanel, DescriptionPanel, HealthPanel, PromotePanel, PullInPanel, PullRequests, PursuePanel, SlipPanel, type Done, type PanelName } from "./GoalPanels.tsx";
 import { commentBatch } from "./model/commands.ts";
 import { activity, ACTIVITY, changeParts, commentScope, createdFields, dateMove, descriptionLine, ptgChanges, historyNames, joinPages, dateBar, labelPlaces, eventValue, fieldLabel, groupEvents, groupWorkItems, mayEditWorkItem, nameHover, type ActivityChip, type EventGroup, type Names } from "./model/goalpage.ts";
 import { dateLabel } from "./model/labels.ts";
@@ -204,6 +204,7 @@ function Goal({ data, reload, status, setStatus }: { data: GoalPageResponse; rel
           {data.workItems && (
             <WorkItems items={data.workItems} data={data} adding={panel?.name === "workitem"} onAdd={() => setPanel({ name: "workitem" })} onDone={done} reload={reload} status={said("work")} />
           )}
+          <PullRequests data={data} />
           <Talk data={data} reload={reload} />
         </div>
       </div>

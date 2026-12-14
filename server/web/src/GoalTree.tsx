@@ -4,9 +4,10 @@ import { isLit, type GoalRow, type PriorityRow } from "./model/filter.ts";
 import { dateLabel, listDates, slipLabel } from "./model/labels.ts";
 import { backlogTop, canMove, changes, edgeOf, movedWords, moveWords, nextSpot, spotAt, zoneOf, type Place, type Spot } from "./model/arrange.ts";
 import { nameHover } from "./model/goalpage.ts";
+import { pullCountLine } from "./model/pulls.ts";
 import { goalPath } from "./model/route.ts";
 import { Link, navigate } from "./router.tsx";
-import { Avatar, CHEVRON, HealthDot, look, Rank } from "./parts.tsx";
+import { Avatar, CHEVRON, HealthDot, look, PullCount, Rank } from "./parts.tsx";
 import { encodeFocus } from "./model/feedback.ts";
 
 /** The x of the health dot's center at a level: the rank column, the gap, the indent, half the dot. The sizes are CSS variables on .board. */
@@ -52,10 +53,10 @@ const Note = ({ text, blank }: { text: string; blank: ReactNode }) => (
  * A row's line under its title on a phone: the health mark and word first, then the dates in the List's order,
  * the date health is judged on dark and the others light (rule 10, review: phone row). A sub-goal with its parent's date writes it muted.
  */
-function When({ goal, today, chip }: { goal: GoalRow; today: string; chip?: ReactNode }) {
+function When({ goal, today, chip, pulls }: { goal: GoalRow; today: string; chip?: ReactNode; pulls: string }) {
   const { own, pm, judged } = listDates(goal.dates.length ? goal.dates : goal.inherited);
   const dates = [...own, ...pm];
-  if (!dates.length && goal.health === null && !chip) return null;
+  if (!dates.length && goal.health === null && !chip && !pulls) return null;
   return (
     <div className={`when${goal.dates.length ? "" : " inherited"}`}>
       <HealthDot health={goal.health} />
@@ -66,6 +67,7 @@ function When({ goal, today, chip }: { goal: GoalRow; today: string; chip?: Reac
           {d.slipDays !== undefined && <span className="late"> · {slipLabel(d.slipDays)}</span>}
         </span>
       ))}
+      {pulls && <PullCount counts={goal.pulls} />}
       {chip}
     </div>
   );
@@ -95,6 +97,7 @@ export function GoalTree(props: TreeProps) {
     const guide = g.depth > 0 ? (last ? " tree" : " tree more") : "";
     const lit = isLit(g, props);
     const childRails = g.depth > 0 && !last ? [...rails, g.depth - 1] : rails;
+    const pulls = pullCountLine(g.pulls);
     return (
       <div key={g.id} className="goal" data-focus={encodeFocus({ kind: "goal", id: g.id, label: g.summary })}>
         <div
@@ -122,6 +125,8 @@ export function GoalTree(props: TreeProps) {
             {/* The title opens the goal page. The count chip alone opens and closes the tree (rule 19). */}
             <Link to={goalPath(g.id)} className="title" tabIndex={-1}>
               <span className="clamp" title={nameHover(g.id, g.summary)}>{g.summary}</span>
+              {/* SPEC.md §6.7: the goal's pull requests by state, muted, under the title. On a phone it is on the line under the title with the dates. */}
+              {pulls && <PullCount counts={g.pulls} />}
             </Link>
             <span className="slot">
               {kids > 0 && (
@@ -133,7 +138,7 @@ export function GoalTree(props: TreeProps) {
             </span>
             <Avatar actor={g.owner} mine={g.owner.id === props.me.id} />
           </div>
-          <When goal={g} today={props.today} chip={kids > 0 && (
+          <When goal={g} today={props.today} pulls={pulls} chip={kids > 0 && (
             <button type="button" className={`chev inline${open ? " open" : ""}`} aria-expanded={open} aria-label={`${open ? "Close" : "Open"} ${kids} sub-goals`} onClick={() => toggle(g.id)}>
               <span className="n">{kids}</span>
               {CHEVRON}

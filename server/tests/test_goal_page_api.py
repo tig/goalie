@@ -8,6 +8,7 @@ from typing import Any
 
 from goalie_cli import Store, update
 from live_server import get, post, running_server, signed
+from pull_requests_store import BILLING, ONBOARDING, with_pull_requests
 from test_web_model import run
 
 
@@ -202,6 +203,69 @@ class MilestoneHistoryTests(unittest.TestCase):
     def test_the_history_holds_no_other_goal(self) -> None:
         others = {e["entity"] for e in self.page["events"] if e["entity_kind"] == "goal"} - {"XW-0003", "XW-0004", self.new}
         self.assertEqual(others, set())
+
+
+class GoalPullRequestsTests(unittest.TestCase):
+    """SPEC.md section 6.7: a goal's pull requests are the ones named in the links of its work items and its sub-goals' work items, in a repository in github_repos and on the goal that holds the work item."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.store = Store()
+        code, result = cls.store.run("seed")
+        assert code == 0, result
+        chelsea = cls.store.read("actor", "chelsea")
+        assert cls.store.write("tig", update("actor", "chelsea", chelsea["version"], {"subject": "sub-chelsea"}))["ok"]
+        cls.items = with_pull_requests(cls.store)
+        token, env = signed("sub-chelsea")
+        auth = {"Authorization": f"Bearer {token}"}
+        with running_server(cls.store.path, env) as (proc, port):
+            page = lambda key: json.loads(get(proc, port, f"/api/goals/{key}", auth).body)  # noqa: E731
+            cls.xw4 = page("XW-0004")
+            cls.xw5 = page("XW-0005")
+            cls.xw1 = page("XW-0001")
+            settings = cls.store.read("owner_settings", "owner")
+            assert cls.store.write("tig", update("owner_settings", "owner", settings["version"], {"settings": {**settings["settings"], "work_items": False}}))["ok"]
+            cls.off = page("XW-0004")
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.store.close()
+
+    def test_the_goal_lists_its_own_and_its_sub_goals_pull_requests(self) -> None:
+        urls = [p["url"] for p in self.xw4["pulls"]]
+        self.assertEqual(urls, [f"{ONBOARDING}/pull/11", f"{ONBOARDING}/pull/13", f"{ONBOARDING}/pull/15", f"{BILLING}/pull/21", f"{BILLING}/pull/22"])
+        self.assertEqual([p["url"] for p in self.xw5["pulls"]], [f"{BILLING}/pull/21", f"{BILLING}/pull/22"])
+
+    def test_each_pull_request_names_its_repository_number_work_item_and_goal(self) -> None:
+        first, _, _, sub, _ = self.xw4["pulls"]
+        self.assertEqual({k: first[k] for k in ("repo", "number", "workItem", "goal")}, {"repo": "example/onboarding", "number": 11, "workItem": self.items["rows"], "goal": "XW-0004"})
+        self.assertEqual({k: sub[k] for k in ("repo", "number", "workItem", "goal")}, {"repo": "example/billing", "number": 21, "workItem": self.items["closed"], "goal": "XW-0005"})
+
+    def test_a_pull_request_on_two_work_items_is_listed_once_for_the_first(self) -> None:
+        eleven = [p for p in self.xw4["pulls"] if p["number"] == 11]
+        self.assertEqual([p["workItem"] for p in eleven], [self.items["rows"]])
+
+    def test_an_issue_a_deleted_work_item_and_a_repository_not_on_the_goal_are_not_listed(self) -> None:
+        numbers = {p["number"] for p in self.xw4["pulls"]}
+        self.assertNotIn(12, numbers)
+        self.assertNotIn(14, numbers)
+        self.assertNotIn(31, numbers)
+
+    def test_the_stored_state_comes_at_any_age_and_says_when_it_is_old(self) -> None:
+        by = {p["number"]: p for p in self.xw4["pulls"]}
+        self.assertEqual(by[11]["ref"], {"title": "Draw pull request rows on the goal page", "state": "open", "kind": "pull", "merged": False, "draft": True})
+        self.assertTrue(by[11]["fresh"])
+        self.assertEqual(by[13]["ref"]["merged"], True)
+        self.assertFalse(by[13]["fresh"])
+        self.assertIsNone(by[15]["ref"])
+        self.assertFalse(by[15]["fresh"])
+
+    def test_a_goal_with_no_pull_requests_answers_an_empty_list(self) -> None:
+        self.assertEqual(self.xw1["pulls"], [])
+
+    def test_work_items_off_answers_null(self) -> None:
+        self.assertIsNone(self.off["workItems"])
+        self.assertIsNone(self.off["pulls"])
 
 
 if __name__ == "__main__":

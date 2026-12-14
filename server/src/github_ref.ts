@@ -59,6 +59,24 @@ export function freshRef(db: DatabaseSync, repo: string, number: number, now = D
   return { title: row.title, state: row.state, kind: row.kind, merged: row.merged === 1, draft: row.draft === 1 };
 }
 
+/** What GOALIE stored for a pull request at any age, and when it read it. */
+export type StoredPull = { ref: GitHubRef; fetchedAt: number };
+
+/** Every stored pull request at any age, in one read, by `owner/repo#n` without case. The goal page and Home read them with no call to GitHub. */
+export function storedPulls(db: DatabaseSync): (repo: string, number: number) => StoredPull | undefined {
+  const rows = db.prepare("SELECT repo, number, title, state, merged, draft, fetched_at FROM github_ref WHERE kind = 'pull'").all() as {
+    repo: string;
+    number: number;
+    title: string;
+    state: "open" | "closed";
+    merged: number;
+    draft: number;
+    fetched_at: number;
+  }[];
+  const byKey = new Map(rows.map((row) => [`${row.repo}#${row.number}`, { ref: { title: row.title, state: row.state, kind: "pull" as const, merged: row.merged === 1, draft: row.draft === 1 }, fetchedAt: row.fetched_at }]));
+  return (repo, number) => byKey.get(`${repo.toLowerCase()}#${number}`);
+}
+
 /** Drop one issue, so the next read asks GitHub. url is an issue or pull request URL. */
 export function forgetRef(db: DatabaseSync, url: string): void {
   const match = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:issues|pull)\/(\d+)/i.exec(url);

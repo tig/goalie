@@ -9,6 +9,7 @@ from typing import Any
 
 from goalie_cli import Store, create, update
 from live_server import TODAY, Reply, get, running_server, signed
+from pull_requests_store import with_pull_requests
 
 
 def days_since(iso: str) -> int:
@@ -290,6 +291,31 @@ OLD_GOAL = {
     "path_to_green": {"steps": [{"owner": "tig", "date": "2026-10-29", "text": "Test step"}], "criteria": "Test criteria"},
     "origination": "New",
 }
+
+
+class PullRequestCountTests(unittest.TestCase):
+    """SPEC.md section 6.7: on Home, a goal that has pull requests shows their count by state. A draft counts as draft and a merged one as merged."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.store = seeded_store()
+        with_pull_requests(cls.store)
+        (reply,), _ = fetch(cls.store, "/api/priorities")
+        cls.goals = goals_of(json.loads(reply.body))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.store.close()
+
+    def test_a_goal_counts_its_own_and_its_sub_goals_pull_requests_by_state(self) -> None:
+        # #15 has no stored state, so it is in no count.
+        self.assertEqual(self.goals["XW-0004"]["pulls"], {"open": 1, "draft": 1, "merged": 1, "closed": 1})
+        self.assertEqual(self.goals["XW-0003"]["pulls"], {"open": 1, "draft": 1, "merged": 1, "closed": 1})
+        self.assertEqual(self.goals["XW-0005"]["pulls"], {"open": 1, "draft": 0, "merged": 0, "closed": 1})
+
+    def test_a_goal_with_no_pull_requests_has_no_pulls_key(self) -> None:
+        self.assertNotIn("pulls", self.goals["XW-0001"])
+        self.assertNotIn("pulls", self.goals["XW-0006"])
 
 
 if __name__ == "__main__":

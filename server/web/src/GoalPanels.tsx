@@ -5,8 +5,12 @@ import { postCommands, useJson } from "./data.ts";
 import { closeBatch, fieldsBatch, goalTypes, healthBatch, promoteAndClose, promoteToAmbition, promoteToCommitted, pullInBatch, pullInProblem, pursueBatch, savedStatus, slipBatch, staleMerge } from "./model/commands.ts";
 import { eventValue, humans } from "./model/goalpage.ts";
 import { healthWord } from "./model/labels.ts";
-import { HealthDot } from "./parts.tsx";
-import { formFocus } from "./model/feedback.ts";
+import { HealthDot, PullMark, useRefReads } from "./parts.tsx";
+import { encodeFocus, formFocus } from "./model/feedback.ts";
+import { nameHover } from "./model/goalpage.ts";
+import { countRows, pullCountLine, pullRow } from "./model/pulls.ts";
+import { workItemPath } from "./model/route.ts";
+import { Link } from "./router.tsx";
 
 /**
  * The goal page's panels (G9 to G19). One panel at a time, in place. Each Save posts one batch; the server checks every rule.
@@ -438,6 +442,47 @@ export function DescriptionPanel({ data, onDone }: { data: GoalPageResponse; onD
       <Current saved={saved} field="description" data={data} />
       <Reason value={reason} onChange={setReason} saved={saved} />
     </Shell>
+  );
+}
+
+/**
+ * SPEC.md §6.7: the goal's pull requests, its sub-goals' included, under its work items. One line counts them by state, a zero left out.
+ * Each row: the state mark, the title as a link to GitHub, the state word, and the work item. A row GOALIE read over five minutes ago, or never,
+ * is read again through the same reads as the work item links. Absent when there are none.
+ */
+export function PullRequests({ data }: { data: GoalPageResponse }) {
+  const pulls = data.pulls ?? [];
+  const reads = useRefReads(
+    pulls.filter((pull) => !pull.fresh).map((pull) => ({ goal: pull.goal, href: pull.url })),
+    data.eventCount,
+  );
+  if (pulls.length === 0) return null;
+  const rows = pulls.map((pull) => pullRow(pull, reads.get(pull.url), data.githubScope));
+  const line = pullCountLine(countRows(rows));
+  return (
+    <section className="gsec gpulls" id="g-pulls" data-focus={encodeFocus({ kind: "section", id: "Pull requests", label: "Pull requests" })}>
+      <h2>
+        Pull requests <span className="muted">{rows.length}</span>
+      </h2>
+      {line && <p className="pcount small">{line}</p>}
+      <div className="prows">
+        {rows.map((row) => (
+          <div key={row.url} className={`prow ${row.state ?? "none"}`}>
+            <PullMark state={row.state} />
+            <span className="ptext">
+              <a className="ptitle" href={row.url} target="_blank" rel="noopener noreferrer">
+                {row.title}
+              </a>
+              {row.title !== row.name && <span className="pname small">{row.name}</span>}
+            </span>
+            <span className="pstate small">{row.state ?? ""}</span>
+            <Link to={workItemPath(row.workItem)} className="pkey small" title={nameHover(row.workItem)}>
+              {row.workItem}
+            </Link>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

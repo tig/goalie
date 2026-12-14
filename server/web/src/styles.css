@@ -899,3 +899,39 @@ main.newgoal{padding-bottom:84px}
 .wiside{margin:0}
 .wiside dd{margin:0}
 .wiside .pvalue.late{color:var(--red-ink)}
+
+/* SPEC.md §6.7: a goal's pull requests. Each state word has its own shape, so color is not the only cue (rule 10). */
+.pcount{margin:0 0 8px}
+.prows{border-top:1px solid var(--line)}
+.prow{display:grid;grid-template-columns:14px minmax(0,1fr) 56px 76px;align-items:center;gap:4px 10px;min-height:36px;border-bottom:1px solid var(--line);font-size:13px}
+.ptext{display:flex;align-items:baseline;gap:8px;min-width:0}
+.ptitle{min-width:0;color:var(--ink);font-weight:600;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptitle:hover{text-decoration:underline}
+.pname{flex:none;white-space:nowrap}
+.pkey{text-align:right;color:var(--link);text-decoration:none;font-variant-numeric:tabular-nums}
+.pkey:hover{text-decoration:underline}
+.pmark{width:10px;height:10px;box-sizing:border-box;display:inline-block;justify-self:center}
+.pmark.open{border-radius:50%;border:2px solid var(--green-ink)}
+.pmark.draft{border-radius:50%;border:2px dashed var(--mute)}
+.pmark.merged{background:var(--fantasy-ink);transform:rotate(45deg) scale(.85)}
+.pmark.closed{background:var(--red-ink);border-radius:2px}
+.pmark.none{border-radius:50%;border:1.5px solid var(--none)}
+.prow.open .pstate{color:var(--green-ink)}.prow.merged .pstate{color:var(--fantasy-ink)}.prow.closed .pstate{color:var(--red-ink)}
+.phone .prow{grid-template-columns:14px minmax(0,1fr) auto;padding:8px 0}
+.phone .prow .ptext{grid-column:2/-1;flex-wrap:wrap}
+.phone .prow .ptitle{white-space:normal}
+.phone .prow .pstate{grid-column:2}
+.phone .prow .pkey{margin:-12px 0}
+@media (pointer:coarse){.prow{min-height:44px}.pkey{display:inline-flex;align-items:center;justify-content:flex-end;min-height:44px}}
+/* With the count under it, the title clamps its own inner span, so the count is never the clipped line. */
+.goal a.title:has(>.pulls){display:flex;flex-direction:column;-webkit-line-clamp:none}
+.goal a.title:has(>.pulls)>.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.phone .goal a.title:has(>.pulls)>.clamp{-webkit-line-clamp:3}
+.goal a.title>.pulls{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--mute)}
+.phone .goal a.title>.pulls{display:none}
+.when .pulls{display:block}
+/* Rule 19b: one line. The probe is the words at their full width, measured and never seen. Too wide, and each state's mark and number show instead. */
+.pulls{position:relative;white-space:nowrap;overflow:hidden;min-width:0}
+.pprobe{position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;pointer-events:none}
+.pmarks{display:inline-flex;align-items:center;gap:10px}
+.pc{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}

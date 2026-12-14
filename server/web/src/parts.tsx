@@ -1,12 +1,13 @@
 import { healthWord } from "./model/labels.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { ActorRef, GitHubRefResponse, Health } from "../../src/api.ts";
+import type { ActorRef, GitHubRefResponse, Health, PullCounts } from "../../src/api.ts";
 import { placePopover, popoverWidth } from "./model/popover.ts";
 import { useDismiss } from "./useScreen.ts";
 import { encodeFocus } from "./model/feedback.ts";
 import { canonicalRefUrl, githubIssues, markdown, refLabel, refStateWord, refTitle, titleParts, type Block, type Inline, type RefFound } from "./model/markdown.ts";
 import { getJson } from "./data.ts";
+import { PULL_STATES, pullCountLine, type PullState } from "./model/pulls.ts";
 
 /** The shared parts every view is built from. */
 
@@ -62,14 +63,20 @@ function requestRef(path: string): Promise<RefFound | null> {
 
 /** One read per in-scope href, from GOALIE. An error, or an answer without both title and state, stays absent. A new revision reads again. */
 function useRefTitles(goal: string | undefined, hrefs: string[], revision: string | number): ReadonlyMap<string, RefFound> {
-  const listKey = hrefs.join("\0");
-  const seenKey = `${revision}\0${goal ?? ""}\0${listKey}`;
+  return useRefReads(goal === undefined ? [] : hrefs.map((href) => ({ goal, href })), revision);
+}
+
+/** The same reads, each with the goal GOALIE checks it against: a goal's pull requests come from its sub-goals too. The map is by href. */
+export function useRefReads(reads: { goal: string; href: string }[], revision: string | number): ReadonlyMap<string, RefFound> {
+  const listKey = reads.map((read) => `${read.goal}\u0001${read.href}`).join("\0");
+  const seenKey = `${revision}\0${listKey}`;
   const [slot, setSlot] = useState<{ key: string; found: Map<string, RefFound> }>({ key: "", found: new Map() });
   const found = slot.key === seenKey ? slot.found : new Map<string, RefFound>();
   useEffect(() => {
-    if (goal === undefined || listKey === "") return;
+    if (listKey === "") return;
     let live = true;
-    for (const href of listKey.split("\0")) {
+    for (const pair of listKey.split("\0")) {
+      const [goal, href] = pair.split("\u0001") as [string, string];
       const url = canonicalRefUrl(href);
       if (url === null) continue;
       void refTitle(goal, url, revision, requestRef).then((hit) => {
@@ -85,7 +92,7 @@ function useRefTitles(goal: string | undefined, hrefs: string[], revision: strin
     return () => {
       live = false;
     };
-  }, [goal, listKey, seenKey, revision]);
+  }, [listKey, seenKey, revision]);
   return found;
 }
 
@@ -205,6 +212,54 @@ export function HealthDot({ health, word = true }: { health: Health; word?: bool
       {/* "beside": the word is written next to the mark already, so the mark adds no hidden text (no "On track On track"). */}
       {word === "beside" ? null : word && health ? <span className={`hword ${health}${word === "shown" ? " shown" : ""}`}>{healthWord(health)}</span> : <Hidden>{health ? healthWord(health) : "no health"}</Hidden>}
     </>
+  );
+}
+
+/** A pull request's state as a mark of its own shape, so color is not the only cue (rule 10): open a ring, draft a dashed ring, merged a diamond, closed a square. The state word is written beside it. */
+export const PullMark = ({ state }: { state: PullState | null }) => <span className={`pmark ${state ?? "none"}`} aria-hidden="true" />;
+
+/**
+ * A goal's pull requests by state on one line (rule 19b). The words show when they fit the line's measured width. Where they do not,
+ * each state's mark and its number show, zeros left out, and the words stay the hover title and the text a screen reader reads.
+ * Nothing when there is no count.
+ */
+export function PullCount({ counts }: { counts: PullCounts | undefined }) {
+  const line = pullCountLine(counts);
+  const words = `Pull requests: ${line}`;
+  const box = useRef<HTMLSpanElement>(null);
+  const probe = useRef<HTMLSpanElement>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const fit = () => {
+      if (box.current && probe.current) setCompact(probe.current.offsetWidth > box.current.clientWidth);
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    if (box.current) watch.observe(box.current);
+    return () => watch.disconnect();
+  }, [words]);
+  if (!counts || line === "") return null;
+  return (
+    <span ref={box} className={`pulls${compact ? " compact" : ""}`} title={words}>
+      <span ref={probe} className="pprobe" aria-hidden="true">
+        {words}
+      </span>
+      {compact ? (
+        <>
+          <span className="pmarks" aria-hidden="true">
+            {PULL_STATES.filter((state) => counts[state] > 0).map((state) => (
+              <span key={state} className="pc">
+                <PullMark state={state} />
+                {counts[state]}
+              </span>
+            ))}
+          </span>
+          <Hidden>{words}</Hidden>
+        </>
+      ) : (
+        words
+      )}
+    </span>
   );
 }
 

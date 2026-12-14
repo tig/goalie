@@ -36,8 +36,13 @@ export type ApiGoal = {
   ptg?: PtgStep;
   /** True when the Committed dates card counts this goal: at the top of its tree, In Progress, above the cut line (plan E-9). The app filters by it. */
   counted: boolean;
+  /** The goal's pull requests, its sub-goals' included, counted by state (SPEC.md §6.7). Absent when it has none. */
+  pulls?: PullCounts;
   children: ApiGoal[];
 };
+
+/** Pull requests by GitHub's state words. A draft is not counted as open. A merged one is not counted as closed. One GOALIE has not read is in no count. */
+export type PullCounts = { open: number; draft: number; merged: number; closed: number };
 
 /** `version` is the base_version a re-rank sends. */
 export type ApiPriority = { id: string; version: number; rank: number; title: string; period: string; cut_line: boolean; goals: ApiGoal[] };
@@ -99,6 +104,13 @@ export type GitHubSearchResponse = { items: GitHubSearchItem[] };
 export type GitHubRef = { title: string; state: "open" | "closed"; kind: "issue" | "pull"; merged: boolean; draft: boolean };
 
 export type GitHubRefResponse = GitHubRef | { error: string };
+
+/**
+ * One pull request of a goal (SPEC.md §6.7): named in the links of `workItem`, which is under `goal`, the goal itself or one of its sub-goals.
+ * `ref` is what GitHub last said, at any age, or null when GOALIE has not read it. `fresh` is false when ref is null or older than five minutes:
+ * the app then reads it with GET /api/github/ref?goal=<goal>.
+ */
+export type ApiPull = { url: string; repo: string; number: number; workItem: string; goal: string; ref: GitHubRef | null; fresh: boolean };
 
 /** GET /api/github/status. The GOALIE owner sees the repositories in github_repos, whether GitHub is configured, the last update, and the last signed notice. POST stores the app id, the installation id, the private key, and the public URL, and adds or removes the repositories when the body names them. The private key stays out of this. */
 export type GitHubStatusResponse = {
@@ -263,6 +275,8 @@ export type GoalPageResponse = {
   subGoals: SubGoalCard[];
   /** Null when the owner setting work_items is off (D7). */
   workItems: ApiWorkItem[] | null;
+  /** The goal's pull requests, then its sub-goals' (SPEC.md §6.7). Null when the owner setting work_items is off, like workItems. */
+  pulls: ApiPull[] | null;
   /** The goal's history, newest first: its Events, its current and former Promotion Milestones' Events, and its work items' Events. Comments are among them. Past 1,000 Events, only the newest 100 (D1). */
   events: ApiEvent[];
   /** Null when `events` is the whole history. Otherwise the sequence of the oldest Event sent: GET /api/goals/:id/events?before=<it> sends the next page. */
