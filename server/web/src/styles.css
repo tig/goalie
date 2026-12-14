@@ -568,12 +568,27 @@ button.hopt+button.hopt{border-left:1px solid var(--cut)}
 .tab.off{background:none;color:var(--mute)}
 .tab.off:hover{background:var(--control);color:var(--ink)}
 .workpage{max-width:1104px}
-.githubpage{max-width:640px}
-.githubpage input,.githubpage textarea{font:500 13px var(--font);color:var(--ink);background:var(--card);border:1px solid var(--cut);border-radius:10px;padding:7px 10px;box-sizing:border-box;width:100%}
+.githubpage,.workspacespage{max-width:640px}
+.githubpage input,.githubpage textarea,.workspacespage input{font:500 13px var(--font);color:var(--ink);background:var(--card);border:1px solid var(--cut);border-radius:10px;padding:7px 10px;box-sizing:border-box;width:100%}
 .githubpage textarea{min-height:72px;resize:vertical}
 .githubpage details.existing>summary{cursor:pointer;font-weight:600}
 .githubpage details.existing[open]>summary{margin-bottom:10px}
-.githubpage input:focus,.githubpage textarea:focus{outline:2px solid var(--focus);outline-offset:0}
+.githubpage input:focus,.githubpage textarea:focus,.workspacespage input:focus{outline:2px solid var(--focus);outline-offset:0}
+/* The Workspace name and its menu (rules TB1, TB2), and the Workspaces list (rule TB5). */
+.wsbox{position:relative;display:inline-block}
+.wsbtn{display:inline-flex;align-items:center;gap:4px;margin:-4px 0;padding:4px 8px;border:0;border-radius:8px;background:none;font:inherit;color:inherit;cursor:pointer;transition:background .12s,transform .12s}
+.wsbtn:hover,.wsbtn[aria-expanded=true]{background:var(--control)}
+.wsbtn:active{transform:scale(.96)}
+.wsbtn:focus-visible{outline:2px solid var(--focus);outline-offset:0}
+.wsbox .wsmenu{position:absolute;top:calc(100% + 6px);left:0;max-width:280px;color:var(--ink)}
+.wsmenu [role=menuitem]{justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.wsthis{margin:0 0 14px;font-weight:700}
+.wslist{list-style:none;margin:0 0 14px;padding:0}
+.wsrow{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.wsrowtext{display:flex;flex-direction:column;flex:1;min-width:0;gap:2px;font-weight:700}
+.wsrowtext .small{font-weight:500;overflow-wrap:anywhere}
+.wsadd{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.wsadd .field{flex:1 1 180px;margin:0}
 .workhead{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin:0 0 16px}
 .workhead h1{margin:0}
 .workhead .vtab{text-decoration:none;display:inline-flex;align-items:center}

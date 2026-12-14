@@ -62,6 +62,10 @@ export type PrioritiesResponse = {
   mayRank: boolean;
   /** True only when the signed-in actor is the GOALIE owner. */
   goalieOwner: boolean;
+  /** This Workspace's name: the owner setting workspace_name, else the root org unit's name (SPEC.md §12). The top bar shows it. */
+  workspaceName: string;
+  /** The signed-in human's own user settings the app reads: the row's version, 0 before the row exists, and their other Workspaces. Null for an agent, which has no user settings (ADR 0011). */
+  userSettings: { version: number; workspaces: Workspace[] } | null;
   /** Priorities above the cut line, in rank order. */
   funded: ApiPriority[];
   /** Priorities below the cut line, in rank order. */
@@ -70,6 +74,9 @@ export type PrioritiesResponse = {
   unprioritized: ApiGoal[];
   summary: ApiSummary;
 };
+
+/** Another GOALIE Workspace in a person's list (SPEC.md §8.2, §12). */
+export type Workspace = { name: string; url: string };
 
 /** One row of the My goals view: a goal with no tree. `priority` is the title of the Priority it serves, its own or its nearest parent's; null when it serves none. */
 export type MyGoal = Omit<ApiGoal, "children" | "counted" | "started" | "version"> & { priority: string | null };
@@ -314,6 +321,9 @@ export type ApiCommand =
   | { op: "update"; kind: "priority"; id: string; base_version: number; fields: { rank?: number; cut_line?: boolean; status?: "Retired" }; reason: string }
   /** Rule 35b: a goal placed among the numbered goals on Home gets its own Priority, titled with the goal's summary. */
   | { op: "create"; kind: "priority"; ref?: Ref; fields: { org_unit: string; period: string; rank: number; title: string; cut_line?: boolean }; reason: string }
+  /** The signed-in human's own Workspaces (SPEC.md §8.2). Through the API a user settings row takes only workspaces. */
+  | { op: "create"; kind: "user_settings"; id: string; ref?: never; fields: { workspaces: Workspace[] } }
+  | { op: "update"; kind: "user_settings"; id: string; base_version: number; fields: { workspaces: Workspace[] } }
   | { op: "comment"; kind: "goal" | "work_item"; id: string; text: string };
 
 /**

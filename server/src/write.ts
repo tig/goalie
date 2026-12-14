@@ -13,7 +13,7 @@ import { checkAuthor, checkTransition, checkWrite, goalLints, REASONED_KINDS, SY
 export const DEFAULTS: Partial<Record<Kind, Row>> = {
   // A new goal starts at Backlog (NF8, N-F3). SPEC.md names no default plan maturity; the least firm is the honest start.
   goal: { description: "", visibility: DEFAULT_VISIBILITY, type: "Milestone (Launch)", severity: "sev2", state: "Backlog", origination: "New", plan_maturity: "Watercolor" },
-  user_settings: { favorite_views: [], appearance: "light" },
+  user_settings: { favorite_views: [], appearance: "light", workspaces: [] },
 };
 
 export type Command =

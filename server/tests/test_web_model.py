@@ -1230,23 +1230,24 @@ class HoverTests(unittest.TestCase):
 
 class GitHubPageTests(unittest.TestCase):
     def test_github_opens_from_the_owner_menu(self) -> None:
-        """The GitHub tab is gone. Github... on the GOALIE owner's avatar opens the page. Tab closes that menu from the avatar. Escape leaves it open while feedback is open on it."""
+        """The GitHub tab is gone. Github... on the GOALIE owner's avatar opens the page. Tab closes a top bar menu from its button. Escape leaves it open while feedback is open on it."""
         app = (MODEL.parent / "App.tsx").read_text(encoding="utf-8")
-        self.assertIn("Github...", app)
-        self.assertIn("goalieOwner ? <OwnerMenu", app)
+        top = (MODEL.parent / "TopMenu.tsx").read_text(encoding="utf-8")
+        self.assertIn("Github...", top)
+        self.assertIn("data.goalieOwner && (", top)
+        self.assertIn("data.userSettings || data.goalieOwner ? <AvatarMenu", app)
         self.assertNotIn('to="/github" className={`tab', app)
         css = (MODEL.parent / "styles.css").read_text(encoding="utf-8")
         rule = css.split(".me button.av{", 1)[1].split("}", 1)[0]
         self.assertNotIn("font", rule)
         item = css.split(".ctxmenu [role=menuitem]{", 1)[1].split("}", 1)[0]
         self.assertIn("box-sizing:border-box", item)
-        self.assertIn("button.current?.focus()", app)
-        menu = app.split("function OwnerMenu", 1)[1].split("function TopBar", 1)[0]
-        self.assertIn('kind: "actor", id: actor.id, label: actor.name', menu)
+        menu = top.split("function TopMenu", 1)[1].split("const Chevron", 1)[0]
+        self.assertIn('kind: "actor", id: actor.id, label: actor.name', top.split("export function AvatarMenu", 1)[1])
         tab = menu.split('if (e.key === "Tab")', 1)
         self.assertEqual(len(tab), 2)
         handler = tab[1].split("}", 1)[0]
-        self.assertIn("button.current?.focus()", handler)
+        self.assertIn("trigger.current?.focus()", handler)
         self.assertIn("close()", handler)
         self.assertIn('reason === "escape" && document.querySelector(`${FEEDBACK_CHROME}[role=menu]`)', menu)
 

@@ -476,6 +476,81 @@ class WritePathTests(unittest.TestCase):
         self.assertEqual(self.ok({"op": "create", "kind": "goal", "fields": fields, "reason": "Planned"})["entity"]["id"], "EX-0004")
 
 
+class WorkspaceTests(unittest.TestCase):
+    """The user setting workspaces and the owner setting workspace_name (SPEC.md §8.2, §12; ADR 0011)."""
+
+    def setUp(self) -> None:
+        self.store = Store()
+        self.addCleanup(self.store.close)
+        for command in (
+            create("actor", JANE, {"kind": "human", "display_name": "Jane"}),
+            create("actor", "tig", {"kind": "human", "display_name": "Tig"}),
+            create("actor", "bot", {"kind": "agent", "display_name": "Bot", "operator": JANE}),
+            create("owner_settings", "owner", {"owner": JANE, "settings": {}}),
+        ):
+            self.assertTrue(self.store.write(JANE, command)["ok"])
+
+    def save(self, workspaces: Any, actor: str = JANE, row: str = JANE) -> Any:
+        return self.store.write(actor, create("user_settings", row, {"workspaces": workspaces}))
+
+    def refused(self, workspaces: Any, rule: str = "workspaces") -> None:
+        result = self.save(workspaces)
+        self.assertFalse(result["ok"], result)
+        self.assertIn(rule, [v["rule"] for v in result["violations"]], result)
+        self.assertIsNone(self.store.read("user_settings", JANE))
+
+    def test_a_human_saves_their_own_list(self) -> None:
+        listed = [{"name": "Example", "url": "https://goalie.example.com"}, {"name": "Laptop", "url": "http://localhost:4200"}, {"name": "Loopback", "url": "http://127.0.0.1:3000/"}]
+        self.assertTrue(self.save(listed)["ok"])
+        self.assertEqual(self.store.read("user_settings", JANE)["workspaces"], listed)
+        result = self.store.write(JANE, update("user_settings", JANE, 1, {"workspaces": listed[:1]}))
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.store.read("user_settings", JANE)["workspaces"], listed[:1])
+
+    def test_a_new_row_starts_with_no_workspaces(self) -> None:
+        self.assertTrue(self.store.write(JANE, create("user_settings", JANE, {"appearance": "dark"}))["ok"])
+        self.assertEqual(self.store.read("user_settings", JANE)["workspaces"], [])
+
+    def test_an_agent_and_another_human_cannot_save_a_list(self) -> None:
+        listed = [{"name": "Example", "url": "https://goalie.example.com"}]
+        for actor, row in (("bot", "bot"), ("tig", JANE)):
+            result = self.save(listed, actor, row)
+            self.assertFalse(result["ok"], result)
+            self.assertIn("user-settings", [v["rule"] for v in result["violations"]], result)
+
+    def test_an_address_must_be_https_or_this_machine(self) -> None:
+        for url in ("javascript:alert(1)", "http://example.com", "http://localhost.example.com", "https://", "ftp://goalie.example.com", ""):
+            with self.subTest(url=url):
+                self.refused([{"name": "Example", "url": url}])
+
+    def test_each_entry_has_a_name_of_at_most_40_characters(self) -> None:
+        self.refused([{"url": "https://goalie.example.com"}])
+        self.refused([{"name": "  ", "url": "https://goalie.example.com"}])
+        self.refused([{"name": "x" * 41, "url": "https://goalie.example.com"}])
+        self.assertTrue(self.save([{"name": "x" * 40, "url": "https://goalie.example.com"}])["ok"])
+
+    def test_no_two_entries_share_an_address(self) -> None:
+        self.refused([{"name": "One", "url": "https://goalie.example.com"}, {"name": "Two", "url": "https://goalie.example.com"}])
+
+    def test_a_list_holds_at_most_12(self) -> None:
+        listed = [{"name": f"W{n}", "url": f"https://w{n}.example.com"} for n in range(13)]
+        self.refused(listed)
+        self.assertTrue(self.save(listed[:12])["ok"])
+
+    def test_the_list_is_a_list_of_names_and_addresses(self) -> None:
+        self.refused({"name": "Example", "url": "https://goalie.example.com"})
+        self.refused(["https://goalie.example.com"])
+        self.refused([{"name": "Example", "url": "https://goalie.example.com", "token": "x"}])
+
+    def test_the_owner_sets_a_short_workspace_name(self) -> None:
+        for name in ("", "x" * 41, 7):
+            with self.subTest(name=name):
+                result = self.store.write(JANE, update("owner_settings", "owner", 1, {"settings": {"workspace_name": name}}))
+                self.assertFalse(result["ok"], result)
+                self.assertIn("workspace-name", [v["rule"] for v in result["violations"]], result)
+        self.assertTrue(self.store.write(JANE, update("owner_settings", "owner", 1, {"settings": {"workspace_name": "Example"}}))["ok"])
+
+
 class BootstrapTests(unittest.TestCase):
     def test_first_write_creates_the_acting_human(self) -> None:
         store = Store()

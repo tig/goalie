@@ -8,7 +8,7 @@ import unittest
 from typing import Any
 
 from goalie_cli import Store, create, update
-from live_server import TODAY, Reply, get, running_server, signed
+from live_server import TODAY, Reply, get, running_server, signed, signed_many
 
 
 def days_since(iso: str) -> int:
@@ -290,6 +290,50 @@ OLD_GOAL = {
     "path_to_green": {"steps": [{"owner": "tig", "date": "2026-10-29", "text": "Test step"}], "criteria": "Test criteria"},
     "origination": "New",
 }
+
+
+class WorkspacesTests(unittest.TestCase):
+    """The top bar's read carries this Workspace's name and the signed-in person's own list (SPEC.md §8.2, §12)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.store = seeded_store()
+        tig = cls.store.read("actor", "tig")
+        assert cls.store.write("tig", update("actor", "tig", tig["version"], {"subject": "sub-tig"}))["ok"]
+        cls.chelsea_list = [{"name": "Example", "url": "https://goalie.example.com"}]
+        assert cls.store.write("chelsea", create("user_settings", "chelsea", {"workspaces": cls.chelsea_list}))["ok"]
+        assert cls.store.write("tig", create("user_settings", "tig", {"workspaces": [{"name": "Tig's other", "url": "https://other.example.com"}]}))["ok"]
+        cls.before = cls.read_as("chelsea", "tig")
+        owner = cls.store.read("owner_settings", "owner")
+        assert cls.store.write("tig", update("owner_settings", "owner", owner["version"], {"settings": {**owner["settings"], "workspace_name": "Example HQ"}}))["ok"]
+        cls.after = cls.read_as("chelsea")
+
+    @classmethod
+    def read_as(cls, *people: str) -> dict[str, dict[str, Any]]:
+        tokens, env = signed_many(*(f"sub-{p}" for p in people))
+        with running_server(cls.store.path, env) as (proc, port):
+            replies = {p: get(proc, port, "/api/priorities", {"Authorization": f"Bearer {tokens[f'sub-{p}']}"}) for p in people}
+        assert all(r.status == 200 for r in replies.values()), replies
+        return {p: json.loads(r.body) for p, r in replies.items()}
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.store.close()
+
+    def test_each_person_reads_only_their_own_list(self) -> None:
+        self.assertEqual(self.before["chelsea"]["userSettings"], {"version": 1, "workspaces": self.chelsea_list})
+        self.assertEqual(self.before["tig"]["userSettings"]["workspaces"], [{"name": "Tig's other", "url": "https://other.example.com"}])
+        self.assertNotIn(b"other.example.com", json.dumps(self.before["chelsea"]).encode())
+
+    def test_a_person_with_no_user_settings_reads_version_0_and_an_empty_list(self) -> None:
+        store = seeded_store()
+        self.addCleanup(store.close)
+        (reply,), _ = fetch(store, "/api/priorities")
+        self.assertEqual(json.loads(reply.body)["userSettings"], {"version": 0, "workspaces": []})
+
+    def test_the_workspace_name_is_the_root_org_unit_until_the_owner_names_it(self) -> None:
+        self.assertEqual(self.before["chelsea"]["workspaceName"], self.store.read("org_unit", "excaliwire")["name"])
+        self.assertEqual(self.after["chelsea"]["workspaceName"], "Example HQ")
 
 
 if __name__ == "__main__":

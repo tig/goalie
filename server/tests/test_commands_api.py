@@ -174,6 +174,28 @@ class CommandsApiTests(unittest.TestCase):
         self.assertEqual((status, body["error"]), (400, "bad_command"))
         self.assertIn("api-kind", body["message"])
 
+    def test_a_person_saves_their_own_workspaces_through_the_api(self) -> None:
+        listed = [{"name": "Example", "url": "https://goalie.example.com"}]
+        status, body = self.send([{"op": "create", "kind": "user_settings", "id": "chelsea", "fields": {"workspaces": listed}}])
+        self.assertEqual(status, 200, body)
+        status, body = self.send([{"op": "update", "kind": "user_settings", "id": "chelsea", "base_version": 1, "fields": {"workspaces": []}}])
+        self.assertEqual(status, 200, body)
+        self.assertEqual(self.store.read("user_settings", "chelsea")["workspaces"], [])
+
+    def test_a_check_names_a_refused_address_and_stores_nothing(self) -> None:
+        status, body = self.send([{"op": "create", "kind": "user_settings", "id": "chelsea", "fields": {"workspaces": [{"name": "Example", "url": "http://example.com"}]}}], check=True)
+        self.assertEqual((status, body["error"]), (422, "invalid"), body)
+        self.assertEqual([v["rule"] for v in body["violations"]], ["workspaces"])
+        self.assertIsNone(self.store.read("user_settings", "chelsea"))
+
+    def test_another_persons_settings_and_other_user_settings_are_refused(self) -> None:
+        status, body = self.send([{"op": "create", "kind": "user_settings", "id": "tig", "fields": {"workspaces": []}}])
+        self.assertEqual((status, body["error"]), (422, "invalid"), body)
+        self.assertIn("user-settings", [v["rule"] for v in body["violations"]])
+        status, body = self.send([{"op": "create", "kind": "user_settings", "id": "chelsea", "fields": {"appearance": "dark"}}])
+        self.assertEqual((status, body["error"]), (400, "bad_command"), body)
+        self.assertIn("api-kind", body["message"])
+
     def test_a_stale_update_answers_409_with_the_current_row(self) -> None:
         current = self.store.read("goal", "XW-0002")
         status, body = self.send([{"op": "update", "kind": "goal", "id": "XW-0002", "base_version": current["version"] - 1, "fields": {"health": "RED"}, "reason": "Worse"}])

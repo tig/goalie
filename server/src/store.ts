@@ -139,7 +139,8 @@ CREATE TABLE IF NOT EXISTS user_settings (
   id TEXT PRIMARY KEY REFERENCES actor(id),
   version INTEGER NOT NULL,
   favorite_views TEXT NOT NULL,
-  appearance TEXT NOT NULL CHECK (appearance IN ('light', 'dark'))
+  appearance TEXT NOT NULL CHECK (appearance IN ('light', 'dark')),
+  workspaces TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS event (
   sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -169,6 +170,7 @@ export function openStore(path: string): DatabaseSync {
   addGitHubPushColumns(db);
   addWorkItemColumns(db);
   addGitHubConfigColumns(db);
+  addUserSettingsColumns(db);
   return db;
 }
 
@@ -183,6 +185,12 @@ function addWorkItemColumns(db: DatabaseSync): void {
 function addGitHubConfigColumns(db: DatabaseSync): void {
   const names = new Set((db.prepare("PRAGMA table_info(github_config)").all() as { name: string }[]).map((column) => column.name));
   for (const name of ["webhook_secret", "client_id", "client_secret", "app_slug"]) if (!names.has(name)) db.exec(`ALTER TABLE github_config ADD COLUMN ${name} TEXT`);
+}
+
+/** workspaces (SPEC.md §12) is a list, default empty. CREATE TABLE does not add it to an existing file, so add it only when it is absent. Each row gains the empty list. */
+function addUserSettingsColumns(db: DatabaseSync): void {
+  const names = new Set((db.prepare("PRAGMA table_info(user_settings)").all() as { name: string }[]).map((column) => column.name));
+  if (!names.has("workspaces")) db.exec("ALTER TABLE user_settings ADD COLUMN workspaces TEXT NOT NULL DEFAULT '[]'");
 }
 
 /** repo and actor are nullable. CREATE TABLE does not add them to an existing file, so add one only when it is absent. */
