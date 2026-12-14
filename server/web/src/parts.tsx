@@ -5,7 +5,7 @@ import type { ActorRef, GitHubRefResponse, Health } from "../../src/api.ts";
 import { placePopover, popoverWidth } from "./model/popover.ts";
 import { useDismiss } from "./useScreen.ts";
 import { encodeFocus } from "./model/feedback.ts";
-import { canonicalRefUrl, githubIssues, markdown, refLabel, refStateWord, refTitle, titleParts, type Block, type Inline, type RefFound } from "./model/markdown.ts";
+import { canonicalRefUrl, githubIssues, markdown, refLabel, refSaysTitle, refStateWord, refTitle, titleParts, type Block, type Inline, type RefFound } from "./model/markdown.ts";
 import { getJson } from "./data.ts";
 
 /** The shared parts every view is built from. */
@@ -108,18 +108,28 @@ export function TitleBits({ title, goal, repos, revision = 0, linksOnly = false 
   return linksOnly ? <span className="wissues">{bits}</span> : <>{bits}</>;
 }
 
-/** Each GitHub issue or pull request named in a work item's links. A pull request keeps its /pull/ URL. goal asks GOALIE for each in-scope title. revision reads those titles again. */
-export function IssueLinks({ links, goal, repos, revision = 0 }: { links: string[] | null; goal?: string; repos?: string[]; revision?: string | number }) {
+/**
+ * Each GitHub issue or pull request named in a work item's links. A pull request keeps its /pull/ URL. goal asks GOALIE for each in-scope title. revision reads those titles again.
+ * own is the work item's title: a reference with that same title shows only its short name and state word. Its accessible name keeps the title.
+ */
+export function IssueLinks({ links, goal, repos, revision = 0, own }: { links: string[] | null; goal?: string; repos?: string[]; revision?: string | number; own?: string }) {
   const issues = githubIssues(links, repos);
   const titles = useRefTitles(goal, once(issues.map((issue) => canonicalRefUrl(issue.href) ?? issue.href), repos), revision);
   if (issues.length === 0) return null;
+  // Links that say no title keep their own width, so the work item's title takes the rest of the line.
+  const short = !issues.some((issue) => refSaysTitle(titles.get(issue.href) ?? null, own));
   return (
-    <span className="wissues">
-      {issues.map((issue) => (
-        <a key={issue.href} className="wissue" href={issue.href} target="_blank" rel="noopener noreferrer">
-          {refLabel(issue.label, titles.get(issue.href) ?? null)}
-        </a>
-      ))}
+    <span className={short ? "wissues short" : "wissues"}>
+      {issues.map((issue) => {
+        const found = titles.get(issue.href) ?? null;
+        const shown = refLabel(issue.label, found, own);
+        const full = refLabel(issue.label, found);
+        return (
+          <a key={issue.href} className="wissue" href={issue.href} target="_blank" rel="noopener noreferrer" aria-label={shown === full ? undefined : full}>
+            {shown}
+          </a>
+        );
+      })}
     </span>
   );
 }

@@ -191,7 +191,7 @@ The GOALIE owner inspects these each quarter and changes the configuration, revi
 2. Open a goal. Read the fields. Change what is no longer true.
 3. Write the linked plan when the goal has one.
 4. Comment when you need a note that is not a field change. A comment can sit on any record. In this version it does not reply to another comment.
-5. File a work item when your deployment uses that list. The list is optional.
+5. File a work item when your deployment uses that list. The list is optional. To file one for a pull request, press **Attach pull request** beside **Add**, then paste the pull request's URL or type `#` to search the goal's repositories, and pick it.
 6. Open the goal's history to see who changed what, and why. The current fields are not the whole record.
 
 **Add a person or an agent**

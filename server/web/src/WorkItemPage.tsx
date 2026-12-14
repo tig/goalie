@@ -66,7 +66,7 @@ function Item({ data, reload }: { data: WorkItemPageResponse; reload: () => void
             </h1>
             {mayEditWorkItem(data.me, item) && <Pencil label={`Edit ${item.title}`} onClick={() => setEditing(!editing)} />}
           </div>
-          <IssueLinks links={item.links} goal={goal.id} repos={data.githubRepos} />
+          <IssueLinks links={item.links} goal={goal.id} repos={data.githubRepos} own={item.title} />
           {item.github_error && <p className="wgithub">{item.github_error}</p>}
           {box(item)}
           {editing && (

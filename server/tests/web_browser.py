@@ -27,9 +27,10 @@ def chrome() -> str | None:
 
 
 @contextmanager
-def signed_app(*seeds: str, actor: str = "chelsea", ranks: bool = False) -> Iterator[tuple[Open, Callable[[str], Any]]]:
+def signed_app(*seeds: str, actor: str = "chelsea", ranks: bool = False, env: dict[str, str] | None = None, prepare: Callable[[Store], None] | None = None) -> Iterator[tuple[Open, Callable[[str], Any]]]:
     """Yield open(width, expression, path="/"), which loads the page in a fresh Chrome and returns what the expression gives, and api(path), which reads the API as actor.
     Each of seeds (a path under server/) loads after the Excaliwire seed. With ranks, actor owns the Excaliwire org unit, so it ranks its Priorities.
+    env is more process configuration for the server, such as a stand-in GitHub. prepare writes to the store after the seeds, before the server starts.
     CI builds the app and has Chrome, so there a missing one fails. A local run without them skips."""
     browser = chrome()
     missing = "no Chrome (set CHROME)" if not browser else "no build (run npm run build --prefix server)" if not BUILD.is_file() else ""
@@ -48,8 +49,10 @@ def signed_app(*seeds: str, actor: str = "chelsea", ranks: bool = False) -> Iter
         if ranks:
             unit = store.read("org_unit", "excaliwire")
             assert store.write("tig", update("org_unit", "excaliwire", unit["version"], {"owner": actor}))["ok"]
-        token, env = signed(subject)
-        with running_server(store.path, env) as (proc, port):
+        if prepare is not None:
+            prepare(store)
+        token, issuers = signed(subject)
+        with running_server(store.path, {**issuers, **(env or {})}) as (proc, port):
             assert get(proc, port, "/health").status == 200
 
             def open_page(width: int, expression: str, path: str = "/") -> Any:

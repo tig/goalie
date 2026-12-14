@@ -106,10 +106,22 @@ function resolveBare(name: string, repos: string[]): { owner: string; repo: stri
   return { owner: hit.slice(0, slash), repo: hit.slice(slash + 1) };
 }
 
-/** The short name, then the title and the state word. No read, or no title, stays the short name. */
-export function refLabel(label: string, found: RefState | null): string {
+/** The short name, then the title and the state word. No read, or no title, stays the short name. A title the same as own, the work item's title, is not said again. */
+export function refLabel(label: string, found: RefState | null, own?: string): string {
   if (found === null || found.title === "") return label;
+  if (!refSaysTitle(found, own)) return `${label} ${refStateWord(found)}`;
   return `${label} ${found.title} ${refStateWord(found)}`;
+}
+
+/** True when the label of this read says its title: there is a title, and it is not own. */
+export function refSaysTitle(found: RefState | null, own?: string): boolean {
+  return found !== null && found.title !== "" && (own === undefined || !sameTitle(own, found.title));
+}
+
+/** Two titles are the same when they match trimmed and without case. An empty title matches nothing. */
+export function sameTitle(a: string, b: string): boolean {
+  const x = a.trim().toLowerCase();
+  return x !== "" && x === b.trim().toLowerCase();
 }
 
 export type RefFound = { title: string; state: "open" | "closed"; kind: "issue" | "pull"; merged: boolean; draft: boolean };

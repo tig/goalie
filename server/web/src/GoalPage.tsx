@@ -354,6 +354,12 @@ function WorkItems({ items, data, adding, onAdd, onDone, reload, status }: { ite
   const [commenting, setCommenting] = useState<string | null>(null);
   const { pill, box } = useStatus(reload);
   const rows = live.filter((i) => shown[i.status]);
+  // Attach pull request: a work item that holds the pull request already is shown, with its status chip on, and scrolled to.
+  const show = (id: string) => {
+    const item = live.find((i) => i.id === id);
+    if (item !== undefined) setShown((x) => ({ ...x, [item.status]: true }));
+    requestAnimationFrame(() => document.getElementById(`work-item-${id}`)?.scrollIntoView({ block: "center" }));
+  };
   return (
     <section className="gsec gwork" id="g-work" data-focus={encodeFocus({ kind: "section", id: "Work items", label: "Work items" })}>
       <h2>
@@ -376,7 +382,7 @@ function WorkItems({ items, data, adding, onAdd, onDone, reload, status }: { ite
                 <Link to={workItemPath(i.id)} className="wname" title={nameHover(i.id)}>{i.title}</Link>
                 {/* W8: the title opens the page, so a #N in it is its own link after the title, as in the editor. */}
                 <TitleBits title={i.title} goal={data.goal.id} repos={data.githubScope} revision={data.eventCount} linksOnly />
-                <IssueLinks links={i.links} goal={data.goal.id} repos={data.githubRepos} revision={data.eventCount} />
+                <IssueLinks links={i.links} goal={data.goal.id} repos={data.githubRepos} revision={data.eventCount} own={i.title} />
                 {descriptionLine(i.description) && <span className="wdesc">{descriptionLine(i.description)}</span>}
                   {mayEditWorkItem(data.me, i) && <Pencil label={`Edit ${i.title}`} onClick={() => { setCommenting(null); setEditing(editing === i.id ? null : i.id); }} />}
                 <Bubble label={`Comment on ${i.title}`} onClick={() => { setEditing(null); setCommenting(commenting === i.id ? null : i.id); }} />
@@ -414,7 +420,7 @@ function WorkItems({ items, data, adding, onAdd, onDone, reload, status }: { ite
           );
         })}
         {adding ? (
-          <AddWorkItem data={data} statuses={["Backlog", "In Progress", "Completed", "Deleted"]} onDone={onDone} />
+          <AddWorkItem data={data} statuses={["Backlog", "In Progress", "Completed", "Deleted"]} onDone={onDone} onShow={show} />
         ) : (
           <button type="button" className="addrow" onClick={onAdd}>
             + Add work item

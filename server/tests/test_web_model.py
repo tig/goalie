@@ -914,10 +914,43 @@ process.stdout.write(JSON.stringify([a.body.message, b.body.message]));"""
         menu = src.split("function GitHubAttachMenu", 1)[1].split("export function AddWorkItem", 1)[0]
         shown = menu.split("useJson", 1)[1].split('role="menu"', 1)[0]
         self.assertIn("if (settled !== query) return null;", shown)
-        self.assertIn("onPick(settled, item)", menu.split('role="menu"', 1)[1])
+        self.assertIn("onPick(settled, item)", menu.split("useJson", 1)[1].split("function GitHubHits", 1)[0])
         choice = src.split("function useGitHubChoice", 1)[1].split("function GitHubAttach", 1)[0]
         self.assertIn("(query, item) => setChoice({ query, item })", choice)
         self.assertNotIn("(item) => { if (query !== undefined) setChoice({ query, item }); }", choice)
+
+
+class AttachPullRequestTests(unittest.TestCase):
+    """Attach pull request (SPEC.md §6.7): the field takes a pull request URL or a # search. A work item that holds the pull request already is shown, and nothing is filed."""
+
+    def test_a_pull_request_url_is_read_in_its_canonical_form(self) -> None:
+        got = run('return ["https://github.com/example/onboarding/pull/12", " https://github.com/example/onboarding/pull/12/ ", "https://github.com/example/onboarding/pull/12?w=1", "https://github.com/example/onboarding/pull/12#top"].map(commands.attachInput);')
+        self.assertEqual(got, [{"kind": "url", "url": "https://github.com/example/onboarding/pull/12"}] * 4)
+
+    def test_an_issue_url_is_refused_and_sends_nothing(self) -> None:
+        got = run('return commands.attachInput("https://github.com/example/onboarding/issues/12");')
+        self.assertEqual(got, {"kind": "refused", "reason": "That is an issue. Paste a pull request."})
+
+    def test_another_url_is_refused(self) -> None:
+        got = run('return ["https://example.com/pull/12", "https://github.com/example/onboarding/pull/x", "http://github.com/example/onboarding/pull/12"].map(commands.attachInput);')
+        self.assertEqual(got, [{"kind": "refused", "reason": "That is not a GitHub pull request."}] * 3)
+
+    def test_a_hash_is_a_search_and_other_text_is_nothing_yet(self) -> None:
+        got = run('return ["#onboarding", "fix #flaky test", "", "   ", "onboarding", "#"].map(commands.attachInput);')
+        self.assertEqual(got, [{"kind": "search", "query": "onboarding"}, {"kind": "search", "query": "flaky"}, {"kind": "none"}, {"kind": "none"}, {"kind": "none"}, {"kind": "none"}])
+
+    def test_a_work_item_that_holds_the_pull_request_is_found(self) -> None:
+        items = '[{ id: "XW-0101", status: "Backlog", links: ["https://github.com/example/onboarding/issues/3"] }, { id: "XW-0102", status: "In Progress", links: ["https://github.com/Example/Onboarding/pull/12/"] }]'
+        got = run(f'return [commands.workItemHolding({items}, "https://github.com/example/onboarding/pull/12")?.id ?? null, commands.workItemHolding({items}, "https://github.com/example/onboarding/pull/13")?.id ?? null];')
+        self.assertEqual(got, ["XW-0102", None])
+
+    def test_a_deleted_work_item_does_not_hold_it(self) -> None:
+        got = run('return commands.workItemHolding([{ id: "XW-0102", status: "Deleted", links: ["https://github.com/example/onboarding/pull/12"] }, { id: "XW-0103", status: "Completed", links: null }], "https://github.com/example/onboarding/pull/12") ?? null;')
+        self.assertIsNone(got)
+
+    def test_attaching_files_one_work_item_with_the_title_the_owner_and_the_link(self) -> None:
+        b = run('return commands.attachPullRequestBatch("XW-0007", "chelsea", "Speed up onboarding", "https://github.com/example/onboarding/pull/12");')
+        self.assertEqual(b, {"commands": [{"op": "create", "kind": "work_item", "fields": {"goal": "XW-0007", "title": "Speed up onboarding", "owner": "chelsea", "status": "In Progress", "links": ["https://github.com/example/onboarding/pull/12"]}, "reason": "Attached pull request example/onboarding#12."}]})
 
 
 class NotInViewTests(unittest.TestCase):
@@ -1056,6 +1089,14 @@ class MarkdownTests(unittest.TestCase):
     def test_a_ref_label_names_the_title_and_the_state(self) -> None:
         got = run('return [markdown.refLabel("factory#172", { title: "Ship the gate", state: "open" }), markdown.refLabel("factory#172", null), markdown.refLabel("factory#172", { title: "Ship the gate", state: "closed" })];')
         self.assertEqual(got, ["factory#172 Ship the gate open", "factory#172", "factory#172 Ship the gate closed"])
+
+    def test_a_ref_with_the_work_items_own_title_shows_only_the_short_name_and_the_state(self) -> None:
+        """The title is not said twice on a work row. Trimmed and without case is the same title. A different title keeps the label."""
+        found = '{ title: "Shorten the onboarding checklist", kind: "pull", merged: false, draft: false, state: "open" }'
+        owns = ["Shorten the onboarding checklist", "  shorten THE onboarding checklist ", "Shorten the checklist", ""]
+        got = run("return [" + ", ".join(f"markdown.refLabel(\"onboarding#12\", {found}, {json.dumps(o)})" for o in owns) + "];")
+        self.assertEqual(got, ["onboarding#12 open", "onboarding#12 open", "onboarding#12 Shorten the onboarding checklist open", "onboarding#12 Shorten the onboarding checklist open"])
+        self.assertTrue(run('return markdown.sameTitle(" Ship it ", "ship IT");'))
 
     def test_a_ref_label_says_merged_or_draft_for_a_pull_request(self) -> None:
         """GitHub's words (issue #109): a merged pull request is merged, an open draft is draft, a closed draft is closed."""
@@ -1198,7 +1239,7 @@ class MarkdownTests(unittest.TestCase):
         self.assertEqual(got[0], "WI-0001:Backlog")
         self.assertNotEqual(got[1], got[0])
         work = (MODEL.parent / "WorkPage.tsx").read_text(encoding="utf-8")
-        self.assertIn("<IssueLinks links={i.links} goal={i.goal} revision={workRefRevision(work.items)} />", work)
+        self.assertIn("<IssueLinks links={i.links} goal={i.goal} revision={workRefRevision(work.items)} own={i.title} />", work)
 
     def test_a_formatted_link_keeps_its_children(self) -> None:
         """A formatted link keeps its child spans. The title and the state word follow them. A work item's links stay plain."""
