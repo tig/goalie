@@ -47,7 +47,7 @@ The screens are a React app in `server/web/`. It reads `GET /api/priorities` and
 18. A top-level goal starts open. A deeper goal with goals under it starts closed. A filter opens every level.
 19. The open and close control shows how many goals sit under the goal, and it alone opens and closes the tree. A press anywhere else on a goal's row, in the goal column or on its lane, opens its goal page at `/goals/<key>` (Chelsea, 2026-10-25), except at the end of a pan (rule 20d). The row shows the hand pointer and the gray of H4. Each row is one focusable link; Enter opens it.
 19a. Every row has the same columns, left to right: rank, health mark, title, count, owner. In the List the health mark moves to the Health column. The count sits before the owner. A row with no count keeps the empty slot, so every owner avatar lines up. On a phone the count moves to the end of the date line, so the title takes the width up to the avatar.
-19b. A goal with pull requests shows "Pull requests: " and their count by state in 12 px muted text under its title, the same line as the goal page (GL4a). The title keeps its two lines above it. On a phone the count is its own line in the line under the title.
+19b. A goal with pull requests shows their count by state in 12 px muted text under its title, the same counts as the goal page (GL4a). It is always one line, in every Home view and at every width. When the words fit the line's measured width they show: "Pull requests: 1 open · 1 draft · 5 merged". When they do not, each state's mark (GL4a) and its number show, a zero left out, and the words stay the hover title and what a screen reader reads. The title keeps its two lines above it. On a phone the count is its own line in the line under the title.
 
 ## Timeline
 

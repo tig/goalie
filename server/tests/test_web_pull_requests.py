@@ -30,8 +30,19 @@ NO_SECTION = scenario("""
 """, ready=".gwork")
 
 HOME = scenario("""
-  const count = (id) => document.querySelector(`.row[data-gid="${id}"] a.title .pulls`)?.textContent ?? null;
+  const count = (id) => document.querySelector(`.row[data-gid="${id}"] a.title .pulls`)?.getAttribute("title") ?? null;
   return { xw3: count("XW-0003"), xw4: count("XW-0004"), xw1: count("XW-0001") };
+""", ready='.row[data-gid="XW-0004"]')
+
+# Rule 19b: the count is one line in every Home view. Where the words do not fit, each state's mark and number show, and the words stay for a screen reader.
+ONE_LINE = scenario("""
+  await sleep(400);
+  const lines = [...document.querySelectorAll(".row[data-gid] .pulls")].filter((el) => el.offsetParent !== null).map((el) => {
+    const one = parseFloat(getComputedStyle(el).lineHeight) || 16;
+    return { id: el.closest(".row").dataset.gid, oneLine: el.getBoundingClientRect().height <= one * 1.5, compact: el.classList.contains("compact"),
+      marks: el.querySelectorAll(".pmarks .pmark").length, spoken: el.querySelector(".vh")?.textContent ?? null, title: el.getAttribute("title") };
+  });
+  return lines.length ? { lines } : null;
 """, ready='.row[data-gid="XW-0004"]')
 
 
@@ -44,6 +55,7 @@ class PullRequestScreenTests(unittest.TestCase):
             cls.page = open_page(1280, SECTION, "/goals/XW-0004")
             cls.none = open_page(1280, NO_SECTION, "/goals/XW-0001")
             cls.home = open_page(1280, HOME, "/?view=list")
+            cls.lines = {f"{view} {width}": open_page(width, ONE_LINE, f"/?view={view}") for view in ("timeline", "list") for width in (1440, 1100, 390)}
 
     def test_the_section_is_under_the_work_items(self) -> None:
         self.assertTrue(self.page["section"])
@@ -77,6 +89,21 @@ class PullRequestScreenTests(unittest.TestCase):
         self.assertEqual(self.home["xw4"], "Pull requests: 1 open · 1 draft · 1 merged · 1 closed")
         self.assertEqual(self.home["xw3"], "Pull requests: 1 open · 1 draft · 1 merged · 1 closed")
         self.assertIsNone(self.home["xw1"])
+
+    def test_the_count_is_one_line_in_every_home_view(self) -> None:
+        for name, seen in self.lines.items():
+            for line in seen["lines"]:
+                with self.subTest(view=name, goal=line["id"]):
+                    self.assertTrue(line["oneLine"], line)
+                    self.assertEqual(line["title"], "Pull requests: 1 open · 1 draft · 1 merged · 1 closed")
+                    if line["compact"]:
+                        self.assertEqual(line["marks"], 4)
+                        self.assertEqual(line["spoken"], line["title"])
+
+    def test_the_timeline_at_1440_keeps_the_count_on_one_line(self) -> None:
+        lines = self.lines["timeline 1440"]["lines"]
+        self.assertTrue(lines)
+        self.assertTrue(all(line["oneLine"] for line in lines), lines)
 
 
 if __name__ == "__main__":

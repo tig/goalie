@@ -7,7 +7,7 @@ import { nameHover } from "./model/goalpage.ts";
 import { pullCountLine } from "./model/pulls.ts";
 import { goalPath } from "./model/route.ts";
 import { Link, navigate } from "./router.tsx";
-import { Avatar, CHEVRON, HealthDot, look, Rank } from "./parts.tsx";
+import { Avatar, CHEVRON, HealthDot, look, PullCount, Rank } from "./parts.tsx";
 import { encodeFocus } from "./model/feedback.ts";
 
 /** The x of the health dot's center at a level: the rank column, the gap, the indent, half the dot. The sizes are CSS variables on .board. */
@@ -67,7 +67,7 @@ function When({ goal, today, chip, pulls }: { goal: GoalRow; today: string; chip
           {d.slipDays !== undefined && <span className="late"> · {slipLabel(d.slipDays)}</span>}
         </span>
       ))}
-      {pulls && <span className="pulls">Pull requests: {pulls}</span>}
+      {pulls && <PullCount counts={goal.pulls} />}
       {chip}
     </div>
   );
@@ -126,7 +126,7 @@ export function GoalTree(props: TreeProps) {
             <Link to={goalPath(g.id)} className="title" tabIndex={-1}>
               <span className="clamp" title={nameHover(g.id, g.summary)}>{g.summary}</span>
               {/* SPEC.md §6.7: the goal's pull requests by state, muted, under the title. On a phone it is on the line under the title with the dates. */}
-              {pulls && <span className="pulls">Pull requests: {pulls}</span>}
+              {pulls && <PullCount counts={g.pulls} />}
             </Link>
             <span className="slot">
               {kids > 0 && (

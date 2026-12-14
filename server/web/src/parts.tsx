@@ -1,13 +1,13 @@
 import { healthWord } from "./model/labels.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { ActorRef, GitHubRefResponse, Health } from "../../src/api.ts";
+import type { ActorRef, GitHubRefResponse, Health, PullCounts } from "../../src/api.ts";
 import { placePopover, popoverWidth } from "./model/popover.ts";
 import { useDismiss } from "./useScreen.ts";
 import { encodeFocus } from "./model/feedback.ts";
 import { canonicalRefUrl, githubIssues, markdown, refLabel, refStateWord, refTitle, titleParts, type Block, type Inline, type RefFound } from "./model/markdown.ts";
 import { getJson } from "./data.ts";
-import type { PullState } from "./model/pulls.ts";
+import { PULL_STATES, pullCountLine, type PullState } from "./model/pulls.ts";
 
 /** The shared parts every view is built from. */
 
@@ -217,6 +217,51 @@ export function HealthDot({ health, word = true }: { health: Health; word?: bool
 
 /** A pull request's state as a mark of its own shape, so color is not the only cue (rule 10): open a ring, draft a dashed ring, merged a diamond, closed a square. The state word is written beside it. */
 export const PullMark = ({ state }: { state: PullState | null }) => <span className={`pmark ${state ?? "none"}`} aria-hidden="true" />;
+
+/**
+ * A goal's pull requests by state on one line (rule 19b). The words show when they fit the line's measured width. Where they do not,
+ * each state's mark and its number show, zeros left out, and the words stay the hover title and the text a screen reader reads.
+ * Nothing when there is no count.
+ */
+export function PullCount({ counts }: { counts: PullCounts | undefined }) {
+  const line = pullCountLine(counts);
+  const words = `Pull requests: ${line}`;
+  const box = useRef<HTMLSpanElement>(null);
+  const probe = useRef<HTMLSpanElement>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const fit = () => {
+      if (box.current && probe.current) setCompact(probe.current.offsetWidth > box.current.clientWidth);
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    if (box.current) watch.observe(box.current);
+    return () => watch.disconnect();
+  }, [words]);
+  if (!counts || line === "") return null;
+  return (
+    <span ref={box} className={`pulls${compact ? " compact" : ""}`} title={words}>
+      <span ref={probe} className="pprobe" aria-hidden="true">
+        {words}
+      </span>
+      {compact ? (
+        <>
+          <span className="pmarks" aria-hidden="true">
+            {PULL_STATES.filter((state) => counts[state] > 0).map((state) => (
+              <span key={state} className="pc">
+                <PullMark state={state} />
+                {counts[state]}
+              </span>
+            ))}
+          </span>
+          <Hidden>{words}</Hidden>
+        </>
+      ) : (
+        words
+      )}
+    </span>
+  );
+}
 
 /** The Priority rank as a plain number. An empty slot keeps the columns aligned on rows with no rank. */
 export const Rank = ({ rank }: { rank?: number }) => <span className="rnum">{rank ?? ""}</span>;
