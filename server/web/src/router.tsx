@@ -16,11 +16,12 @@ export const rememberHome = (search: string) => {
 };
 export const homeSearch = () => home;
 
-/** Open a path in the app with no page load. */
-export function navigate(path: string): void {
-  history.pushState(null, "", path);
+/** Open a path in the app with no page load. `typing` replaces the address and keeps the scroll, as Home's search does while you type (HOME-19). */
+export function navigate(path: string, typing = false): void {
+  if (typing) history.replaceState(null, "", path);
+  else history.pushState(null, "", path);
   dispatchEvent(new PopStateEvent("popstate"));
-  scrollTo(0, 0);
+  if (!typing) scrollTo(0, 0);
 }
 
 /** The page the URL names. */

@@ -10,10 +10,16 @@ type Props = {
   onSearch: (q: string) => void;
   /** Show all: the chip's x. */
   onClear: () => void;
+  /** The bottom bar's find field says "Find, do, or ask" (glass skin). The toolbar's says "Search goals". Both are named Search goals. */
+  placeholder?: string;
+  className?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
+  /** The key that puts focus here, drawn at the end. */
+  keys?: string;
 };
 
-/** The search box, in the toolbar in every view. It matches goal summaries as you type and keeps the text in the URL query. */
-export function Search({ q, health, onSearch, onClear }: Props) {
+/** The search box, in the toolbar in every view, and the find field of the bottom bar. It matches goal summaries as you type and keeps the text in the URL query. */
+export function Search({ q, health, onSearch, onClear, placeholder = "Search goals", className = "", inputRef, keys }: Props) {
   const [text, setText] = useState(q ?? "");
   const [seen, setSeen] = useState(q);
   if (seen !== q) {
@@ -22,7 +28,7 @@ export function Search({ q, health, onSearch, onClear }: Props) {
     if (text.replace(/\s+/g, " ").trim() !== (q ?? "")) setText(q ?? "");
   }
   return (
-    <form className="search" role="search" onSubmit={(e) => e.preventDefault()}>
+    <form className={`search${className ? ` ${className}` : ""}`} role="search" onSubmit={(e) => e.preventDefault()}>
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
         <circle cx="7" cy="7" r="5" />
         <path d="m11 11 3.5 3.5" />
@@ -47,14 +53,20 @@ export function Search({ q, health, onSearch, onClear }: Props) {
       )}
       <input
         type="search"
+        ref={inputRef}
         value={text}
-        placeholder="Search goals"
+        placeholder={placeholder}
         aria-label="Search goals"
         onChange={(e) => {
           setText(e.target.value);
           onSearch(e.target.value);
         }}
       />
+      {keys && (
+        <kbd className="findkeys" aria-hidden="true">
+          {keys}
+        </kbd>
+      )}
     </form>
   );
 }

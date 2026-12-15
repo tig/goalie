@@ -31,6 +31,11 @@ function pickedChain(target: Element): { items: FocusItem[]; picked: Element | n
 
 type Menu = { x: number; y: number; focus?: FeedbackFocus; back: Element | null };
 
+let opener: ((back: Element | null) => void) | undefined;
+
+/** Open the feedback dialog with no picked element, as the top bar's Feedback button does. Focus goes back to `back` when it closes. */
+export const openFeedback = (back: Element | null) => opener?.(back);
+
 /** A long press (#58): one finger held this long, moving no more than LONG_PRESS_SLOP px. The Android and iOS system long press is about 500 ms. */
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_SLOP = 10;
@@ -42,7 +47,7 @@ const LONG_PRESS_SLOP = 10;
  * A text field keeps the browser's menu, as in the Canon Viewer.
  * The dialog shows what was picked, says that the note was sent or why not, and keeps a note that was not sent. The Canon Viewer's pattern, ported in model/feedback.ts.
  */
-export function Feedback() {
+export function Feedback({ bare = false }: { bare?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const menuBox = useRef<HTMLDivElement>(null);
   const item = useRef<HTMLButtonElement>(null);
@@ -159,6 +164,16 @@ export function Feedback() {
     setAnswer(undefined);
     dialog.current?.showModal();
   };
+  // With the glass skin, Feedback is an item on the bottom bar's Menu. It opens the dialog with no picked element, and focus goes back to the Menu button.
+  useEffect(() => {
+    opener = (back) => {
+      mark.set(null);
+      openDialog(undefined, back);
+    };
+    return () => {
+      opener = undefined;
+    };
+  });
   const send = async () => {
     setSending(true);
     setAnswer(undefined);
@@ -169,7 +184,7 @@ export function Feedback() {
   };
   return (
     <>
-      <button
+      {!bare && <button
         type="button"
         className="btn topfeedback"
         data-feedback-ui
@@ -182,7 +197,7 @@ export function Feedback() {
           <path d="M2 2.5h10v7H6.5L3.5 12V9.5H2z" />
         </svg>
         <span className="topfeedbackword">Feedback</span>
-      </button>
+      </button>}
       {menu &&
         createPortal(
           <div

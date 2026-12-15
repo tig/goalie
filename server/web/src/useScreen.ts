@@ -1,26 +1,33 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { parseScreen, screenQuery, type Screen } from "./model/query.ts";
+import { parseScreen, screenQuery, type Screen, type View } from "./model/query.ts";
 
-/** The screen state, read from and written to the URL query. Back and Forward walk it. */
-export function useScreen(): [Screen, (change: Partial<Screen>, replace?: boolean) => void] {
-  const [screen, setScreen] = useState(() => parseScreen(location.search));
+/**
+ * The screen state, read from and written to the URL query. Back and Forward walk it. `home` is the view the query leaves out (owner setting home_view).
+ * A change tells every reader of the address, such as the bottom bar's find field, with a popstate.
+ */
+export function useScreen(home: View = "timeline"): [Screen, (change: Partial<Screen>, replace?: boolean) => void] {
+  const [screen, setScreen] = useState(() => parseScreen(location.search, home));
   const latest = useRef(screen);
   useEffect(() => {
     const onPop = () => {
-      latest.current = parseScreen(location.search);
+      latest.current = parseScreen(location.search, home);
       setScreen(latest.current);
     };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
-  }, []);
-  const change = useCallback((values: Partial<Screen>, replace = false) => {
-    const next = parseScreen(screenQuery({ ...latest.current, ...values }));
-    const url = `${location.pathname}${screenQuery(next)}`;
-    if (replace) history.replaceState(null, "", url);
-    else history.pushState(null, "", url);
-    latest.current = next;
-    setScreen(next);
-  }, []);
+  }, [home]);
+  const change = useCallback(
+    (values: Partial<Screen>, replace = false) => {
+      const next = parseScreen(screenQuery({ ...latest.current, ...values }, home), home);
+      const url = `${location.pathname}${screenQuery(next, home)}`;
+      if (replace) history.replaceState(null, "", url);
+      else history.pushState(null, "", url);
+      latest.current = next;
+      setScreen(next);
+      dispatchEvent(new PopStateEvent("popstate"));
+    },
+    [home],
+  );
   return [screen, change];
 }
 

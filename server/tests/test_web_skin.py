@@ -8,7 +8,7 @@ from web_browser import signed_app
 
 # Null until the app has drawn the top bar.
 ROOT = """(async () => {
-  if (!document.querySelector("header.top")) return null;
+  if (!document.querySelector("header.top, footer.bottombar")) return null;
   const root = getComputedStyle(document.documentElement);
   return {
     skin: document.documentElement.dataset.skin ?? null,

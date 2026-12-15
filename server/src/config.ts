@@ -1,6 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import type { HomeView } from "./api.ts";
 import { isSkin, type Skin } from "./brand.ts";
+import { isHomeView } from "./rules.ts";
 import { dateIn, isDate } from "./dates.ts";
 import { read, rootOrgUnit } from "./read.ts";
 
@@ -40,6 +42,12 @@ export function configuredTimeZone(db: DatabaseSync): string {
 export function configuredSkin(db: DatabaseSync): Skin {
   const skin = (read(db, "owner_settings", "owner")?.settings as Record<string, unknown> | undefined)?.skin;
   return isSkin(skin) ? skin : "default";
+}
+
+/** The owner setting `home_view`, else timeline, the view Home opened in before it (SPEC.md §12). */
+export function configuredHomeView(db: DatabaseSync): HomeView {
+  const view = (read(db, "owner_settings", "owner")?.settings as Record<string, unknown> | undefined)?.home_view;
+  return isHomeView(view) ? view : "timeline";
 }
 
 /** GOALIE_TODAY (YYYY-MM-DD) pins today, for tests. The process checks it once at start (checkConfiguration). */

@@ -287,6 +287,229 @@
       "summary": "Tig, Chelsea, and agents use GOALIE to drive Excaliwire execution"
     }
   },
+  "tiles": [
+    {
+      "id": "excaliwire",
+      "name": "Excaliwire",
+      "owner": {
+        "id": "tig",
+        "name": "Tig"
+      },
+      "goals": [
+        {
+          "id": "XW-0001",
+          "version": 1,
+          "summary": "Regenerate the E28 canon by Oct 1",
+          "owner": {
+            "id": "tig",
+            "name": "Tig"
+          },
+          "state": "In Progress",
+          "health": "RED",
+          "dates": [
+            {
+              "date": "2026-10-01",
+              "kind": "Committed",
+              "slipDays": 22
+            }
+          ],
+          "started": "2026-10-23",
+          "ptg": {
+            "text": "Placeholder: Tig writes the Path to Green",
+            "owner": {
+              "id": "tig",
+              "name": "Tig"
+            },
+            "date": "2026-10-29"
+          },
+          "counted": true,
+          "children": [],
+          "number": 1
+        },
+        {
+          "id": "XW-0002",
+          "version": 1,
+          "summary": "Add two more humans to XW by Nov 15",
+          "owner": {
+            "id": "tig",
+            "name": "Tig"
+          },
+          "state": "In Progress",
+          "health": "YELLOW",
+          "dates": [
+            {
+              "date": "2026-11-15",
+              "kind": "Committed"
+            }
+          ],
+          "started": "2026-10-23",
+          "ptg": {
+            "text": "Placeholder: Tig writes the Path to Green",
+            "owner": {
+              "id": "tig",
+              "name": "Tig"
+            },
+            "date": "2026-10-29"
+          },
+          "counted": true,
+          "children": [],
+          "number": 2
+        },
+        {
+          "id": "XW-0003",
+          "version": 1,
+          "summary": "Tig, Chelsea, and agents use GOALIE to drive Excaliwire execution",
+          "owner": {
+            "id": "chelsea",
+            "name": "Chelsea"
+          },
+          "state": "In Progress",
+          "health": "GREEN",
+          "dates": [
+            {
+              "date": "2026-11-30",
+              "kind": "Fantasy"
+            },
+            {
+              "date": "2026-11-06",
+              "kind": "Promotion Milestone"
+            }
+          ],
+          "started": "2026-10-23",
+          "counted": true,
+          "children": [
+            {
+              "id": "XW-0004",
+              "version": 2,
+              "summary": "Run the MLP prototype at goalie.excaliwire.com with Excaliwire's real goals loaded",
+              "owner": {
+                "id": "chelsea",
+                "name": "Chelsea"
+              },
+              "state": "In Progress",
+              "health": "GREEN",
+              "dates": [
+                {
+                  "date": "2026-11-06",
+                  "kind": "Committed"
+                }
+              ],
+              "started": "2026-10-23",
+              "counted": false,
+              "children": [
+                {
+                  "id": "XW-0005",
+                  "version": 1,
+                  "summary": "Stand up the spine: store, rules, sign-in, event log",
+                  "owner": {
+                    "id": "chelsea",
+                    "name": "Chelsea"
+                  },
+                  "state": "In Progress",
+                  "health": "GREEN",
+                  "dates": [],
+                  "started": "2026-10-23",
+                  "counted": false,
+                  "children": []
+                },
+                {
+                  "id": "XW-0006",
+                  "version": 1,
+                  "summary": "Show Priorities as Home, on a timeline",
+                  "owner": {
+                    "id": "chelsea",
+                    "name": "Chelsea"
+                  },
+                  "state": "Backlog",
+                  "health": null,
+                  "dates": [],
+                  "started": "2026-10-23",
+                  "counted": false,
+                  "children": []
+                },
+                {
+                  "id": "XW-0007",
+                  "version": 1,
+                  "summary": "Open a goal and keep it true",
+                  "owner": {
+                    "id": "chelsea",
+                    "name": "Chelsea"
+                  },
+                  "state": "Backlog",
+                  "health": null,
+                  "dates": [],
+                  "started": "2026-10-23",
+                  "counted": false,
+                  "children": []
+                },
+                {
+                  "id": "XW-0008",
+                  "version": 1,
+                  "summary": "Create a goal or a sub-goal",
+                  "owner": {
+                    "id": "chelsea",
+                    "name": "Chelsea"
+                  },
+                  "state": "Backlog",
+                  "health": null,
+                  "dates": [],
+                  "started": "2026-10-23",
+                  "counted": false,
+                  "children": []
+                },
+                {
+                  "id": "XW-0009",
+                  "version": 1,
+                  "summary": "Let an agent work in GOALIE: API, MCP, Drafts",
+                  "owner": {
+                    "id": "chelsea",
+                    "name": "Chelsea"
+                  },
+                  "state": "Backlog",
+                  "health": null,
+                  "dates": [],
+                  "started": "2026-10-23",
+                  "counted": false,
+                  "children": []
+                },
+                {
+                  "id": "XW-0010",
+                  "version": 1,
+                  "summary": "Draft health from GitHub with the evidence",
+                  "owner": {
+                    "id": "chelsea",
+                    "name": "Chelsea"
+                  },
+                  "state": "Backlog",
+                  "health": null,
+                  "dates": [],
+                  "started": "2026-10-23",
+                  "counted": false,
+                  "children": []
+                },
+                {
+                  "id": "XW-0011",
+                  "version": 1,
+                  "summary": "Load Excaliwire's goals and release",
+                  "owner": {
+                    "id": "chelsea",
+                    "name": "Chelsea"
+                  },
+                  "state": "Backlog",
+                  "health": null,
+                  "dates": [],
+                  "started": "2026-10-23",
+                  "counted": false,
+                  "children": []
+                }
+              ]
+            }
+          ],
+          "number": 3
+        }
+      ]
+    }
+  ],
   "me": {
     "id": "chelsea",
     "name": "Chelsea"
