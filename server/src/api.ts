@@ -52,6 +52,19 @@ export type ApiSummary = {
   nextPromotion?: { milestone: string; date: string; days: number; goal: string; summary: string };
 };
 
+/** The four Home views (SPEC.md §8.2), as the address writes them. The owner setting home_view names the one Home opens in (SPEC.md §12). */
+export const HOME_VIEWS = ["timeline", "list", "calendar", "tiles"] as const;
+export type HomeView = (typeof HOME_VIEWS)[number];
+
+/** A goal on a tile. `number` is its place in the view's numbered list, where the goals of every org unit that serve the view's Priorities count. No number when it serves none. */
+export type TileGoal = ApiGoal & { number?: number };
+
+/**
+ * One tile of the Tiles view (SPEC.md §8.2): an org unit directly under the view's org unit, with the open top goals of that unit and of every unit under it.
+ * The view's own unit is a tile when no unit is under it, or when it holds goals. `owner` is null when the unit names no actor.
+ */
+export type ApiTile = { id: string; name: string; owner: ActorRef | null; goals: TileGoal[] };
+
 /** GET /api/priorities. The saved Priorities view (SPEC.md §8.2) for the org unit, with every goal. The app filters it. */
 export type PrioritiesResponse = {
   org: { id: string; name: string; level: string };
@@ -69,6 +82,10 @@ export type PrioritiesResponse = {
   /** Open top goals of this view with no Priority, each with its tree. Home shows them as No priority (rule 35b). */
   unprioritized: ApiGoal[];
   summary: ApiSummary;
+  /** The Tiles view's tiles: the view's own unit first, when it is a tile, then each unit under it by name. The app orders and sizes them. */
+  tiles: ApiTile[];
+  /** The owner setting home_view: the view Home opens in when the address names none. */
+  homeView: HomeView;
 };
 
 /** One row of the My goals view: a goal with no tree. `priority` is the title of the Priority it serves, its own or its nearest parent's; null when it serves none. */
@@ -223,6 +240,28 @@ export type SubGoalCard = GoalRef & {
   subGoals: number;
   /** Completed of every work item not Deleted. Absent when work items are off. */
   workItems?: { completed: number; total: number };
+};
+
+/**
+ * One thing that waits on the signed-in actor (SPEC.md §8.2, Tiles). `goal` is the goal it is on.
+ * ptg: a goal of theirs At risk or Off track with no Path to Green. slip: a goal of theirs whose committed date passed while it is open.
+ * late: a work item of theirs past its due date. promotion: a Promotion Milestone of theirs due within 7 days.
+ * Section 5 of the build plan adds a row for an open pull request on a work item under a goal of theirs.
+ */
+export type NeedsYouRow =
+  | { kind: "ptg"; goal: GoalRef; health: "RED" | "YELLOW" }
+  | { kind: "slip"; goal: GoalRef; date: string; dateKind: "Committed" | "Promotion Milestone"; days: number }
+  | { kind: "late"; goal: GoalRef; item: { id: string; title: string; due_date: string } }
+  | { kind: "promotion"; goal: GoalRef; date: string; days: number };
+
+/** GET /api/needs-you. What waits on the signed-in actor, and the work items In Progress of the agents they operate, each with its goal and agent. The app orders them. */
+export type NeedsYouResponse = {
+  me: ActorRef;
+  today: string;
+  rows: NeedsYouRow[];
+  agents: { item: ApiWorkItem; goal: GoalRef; agent: ActorRef }[];
+  /** The owner setting github_repos, so a link's short name is the one the goal page writes. */
+  githubScope: string[];
 };
 
 /** GET /api/goals/:id. 404 with ApiError when there is no such goal. A Deleted goal answers like any other (SPEC.md §8.1). */

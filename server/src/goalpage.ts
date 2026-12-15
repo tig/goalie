@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { ApiEvent, ApiWorkItem, GoalDate, GoalEventsResponse, GoalPageResponse, GoalRef, Health, StoredGoal, SubGoalCard } from "./api.ts";
 import { toApiEvent } from "./live.ts";
 import { toApiWorkItem } from "./work.ts";
+import { lateFor, missingPtg } from "./needsyou.ts";
 import { above, changers, closesAs, closesAsPromoted, currentDate, mayChangeGoal, goalDates, isOpen, judgedDate, resolvedGoal, uncommittedDate, type State } from "./goal.ts";
 import { startedOf } from "./priorities.ts";
 import { githubRepos, reposOnGoal } from "./github.ts";
@@ -103,7 +104,6 @@ export function goalPage(db: DatabaseSync, id: string, me: string, today: string
   const unit = read(db, "org_unit", stored.org_unit as string);
   const priority = typeof stored.priority === "string" ? read(db, "priority", stored.priority) : undefined;
   const parent = typeof stored.parent === "string" ? goals.get(stored.parent) : undefined;
-  const health = (stored.health as Health) ?? null;
   const who = changers(stored, goalieOwner(db), getGoal);
   return {
     me: actors[me],
@@ -131,8 +131,8 @@ export function goalPage(db: DatabaseSync, id: string, me: string, today: string
     eventCount,
     activityCount: countActivityRows(db, history),
     needsYou: {
-      lateWorkItems: (workItems ?? []).filter((w) => w.late && w.owner === me).map((w) => w.id),
-      missingPtg: stored.owner === me && (health === "YELLOW" || health === "RED") && stored.path_to_green == null,
+      lateWorkItems: (workItems ?? []).filter((w) => lateFor(w, me)).map((w) => w.id),
+      missingPtg: missingPtg(stored, me),
     },
     hints: goalLints(stored),
     actors,

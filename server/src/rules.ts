@@ -3,6 +3,7 @@
  * A rule returns violations. The write path rolls back when there is one.
  */
 
+import { HOME_VIEWS, type HomeView } from "./api.ts";
 import { isSkin, SKINS } from "./brand.ts";
 import { isDate, longDate } from "./dates.ts";
 import { closesAs, COMPLETED_STATES, currentDate, DATE_TYPES, mayChangeGoal, PROMOTION_MILESTONE_TYPE, resolvedGoal, STATE_MOVES, WORK_ITEM_STATUSES, type State } from "./goal.ts";
@@ -157,11 +158,17 @@ function checkActor(store: Lookup, actor: Row): Violation[] {
   return found;
 }
 
-/** SPEC.md §12: the owner setting skin, when set, is one of SKINS. */
+/** SPEC.md §12: the owner setting skin, when set, is one of SKINS. home_view, when set, is one of HOME_VIEWS. */
 function checkOwnerSettings(row: Row): Violation[] {
   const settings = row.settings as Row | null | undefined;
-  if (settings?.skin === undefined || isSkin(settings.skin)) return [];
-  return [{ rule: "known-skin", message: `skin is ${SKINS.join(" or ")}, not ${JSON.stringify(settings.skin)}.`, field: "settings" }];
+  const found: Violation[] = [];
+  if (settings?.skin !== undefined && !isSkin(settings.skin)) found.push({ rule: "known-skin", message: `skin is ${SKINS.join(" or ")}, not ${JSON.stringify(settings.skin)}.`, field: "settings" });
+  if (settings?.home_view !== undefined && !isHomeView(settings.home_view)) found.push({ rule: "known-home-view", message: `home_view is ${HOME_VIEWS.join(", ")}, not ${JSON.stringify(settings.home_view)}.`, field: "settings" });
+  return found;
+}
+
+export function isHomeView(value: unknown): value is HomeView {
+  return HOME_VIEWS.includes(value as HomeView);
 }
 
 /** SPEC.md §6.3: the org unit's owner, or the GOALIE owner, changes its Priorities. The one home: checkAuthor and the Priorities view's mayRank. */

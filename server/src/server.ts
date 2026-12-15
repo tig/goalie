@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
-import type { ActorRef, ApiError, CommandsResponse, FormOptions, GitHubRefResponse, GitHubSearchResponse, GitHubSetupResponse, GitHubStatusResponse, GoalEventsResponse, GoalPageResponse, GoalsResponse, MyGoalsResponse, PrioritiesResponse, WorkItemPageResponse, WorkResponse } from "./api.ts";
+import type { ActorRef, ApiError, CommandsResponse, FormOptions, GitHubRefResponse, GitHubSearchResponse, GitHubSetupResponse, GitHubStatusResponse, GoalEventsResponse, GoalPageResponse, GoalsResponse, MyGoalsResponse, NeedsYouResponse, PrioritiesResponse, WorkItemPageResponse, WorkResponse } from "./api.ts";
 import { runCommands } from "./commands.ts";
 import { drainGitHub, githubRepos, githubView, readGitHubRef, reposFromSettings, saveGitHubSettings, searchGitHub } from "./github.ts";
 import { receiveGitHubWebhook } from "./github_notice.ts";
@@ -13,9 +13,10 @@ import { endSetup, finishCreate, finishInstall, startSetup } from "./github_setu
 import { goalEvents, goalPage } from "./goalpage.ts";
 import { eventStream } from "./live.ts";
 import { myGoalsView, searchGoals } from "./mygoals.ts";
+import { needsYou } from "./needsyou.ts";
 import { formOptions } from "./options.ts";
 import { configuredIssuers, resolveActor, type Issuer } from "./auth.ts";
-import { checkConfiguration, configuredDatabase, configuredOrgUnit, configuredSignInUrl, configuredSkin, configuredTimeZone, configuredToday, configuredWebDist } from "./config.ts";
+import { checkConfiguration, configuredDatabase, configuredHomeView, configuredOrgUnit, configuredSignInUrl, configuredSkin, configuredTimeZone, configuredToday, configuredWebDist } from "./config.ts";
 import { prioritiesView } from "./priorities.ts";
 import { BRAND_SLOT, brandHead } from "./brand.ts";
 import { signInPage } from "./signin.ts";
@@ -127,8 +128,9 @@ export function createApp(db: DatabaseSync, issuers: Issuer[], webDist: string =
     const me = c.get("actor");
     const owner = goalieOwner(db);
     const mayRank = mayRankPriorities(me.id, owner, read(db, "org_unit", unit()));
-    return c.json<PrioritiesResponse>({ ...prioritiesView(db, unit(), ...todayAndZone(db)), me, mayRank, goalieOwner: me.id === owner });
+    return c.json<PrioritiesResponse>({ ...prioritiesView(db, unit(), ...todayAndZone(db)), me, mayRank, goalieOwner: me.id === owner, homeView: configuredHomeView(db) });
   });
+  app.get("/api/needs-you", (c) => c.json<NeedsYouResponse>(needsYou(db, c.get("actor").id, todayIn(db))));
   app.get("/api/github/status", (c) => {
     if (c.get("actor").id !== goalieOwner(db)) return refuse(c, 403, "forbidden", "only the GOALIE owner can see GitHub");
     return c.json<GitHubStatusResponse>(githubView(db));
@@ -218,7 +220,12 @@ export function createApp(db: DatabaseSync, issuers: Issuer[], webDist: string =
     const page = goalEvents(db, c.req.param("id"), before);
     return page ? c.json<GoalEventsResponse>(page) : refuse(c, 404, "not_found", `no goal ${c.req.param("id")}`);
   });
-  app.get("/api/options", (c) => c.json<FormOptions>(formOptions(db, c.get("actor").id, unit(), todayIn(db))));
+  app.get("/api/options", (c) => {
+    // A tile's + opens New goal in its org unit (SPEC.md §8.2, Tiles). Anyone may create a goal in any org unit; the unit must exist.
+    const asked = c.req.query("unit");
+    if (asked !== undefined && read(db, "org_unit", asked) === undefined) return refuse(c, 404, "not_found", `no org unit ${asked}`);
+    return c.json<FormOptions>(formOptions(db, c.get("actor").id, asked ?? unit(), todayIn(db)));
+  });
   app.get("/api/work-items/:key", (c) => {
     const page = workItemPage(db, c.req.param("key"), c.get("actor").id, todayIn(db));
     return page ? c.json<WorkItemPageResponse>(page) : refuse(c, 404, "not_found", `no work item ${c.req.param("key")}`);

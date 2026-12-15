@@ -199,7 +199,7 @@ class FeedbackControlTests(unittest.TestCase):
         top_bar = re.search(r"function TopBar\(.*?\n}\n", app, re.S)
         self.assertIsNotNone(top_bar)
         self.assertRegex(top_bar.group(0), r"\n      <Feedback />\n")  # type: ignore[union-attr]
-        self.assertIn('import { Feedback } from "./Feedback.tsx";', app)
+        self.assertIn('import { Feedback, openFeedback } from "./Feedback.tsx";', app)
 
 
 if __name__ == "__main__":

@@ -473,6 +473,14 @@ class WritePathTests(unittest.TestCase):
         self.ok(update("owner_settings", "owner", 2, {"settings": {"skin": "default"}}))
         self.assertEqual(self.store.read("owner_settings", "owner")["settings"], {"skin": "default"})
 
+    def test_home_view_is_one_of_the_four_home_views(self) -> None:
+        # SPEC.md §12: the owner setting home_view names the view Home opens in.
+        self.ok(create("owner_settings", "owner", {"owner": JANE, "settings": {}}))
+        self.rejected(update("owner_settings", "owner", 1, {"settings": {"home_view": "grid"}}), "known-home-view")
+        self.rejected(update("owner_settings", "owner", 1, {"settings": {"home_view": 2}}), "known-home-view")
+        for version, view in enumerate(("tiles", "timeline", "list", "calendar"), start=1):
+            self.ok(update("owner_settings", "owner", version, {"settings": {"home_view": view}}))
+
     def test_a_human_writes_only_their_own_user_settings(self) -> None:
         self.ok(create("actor", "tig", {"kind": "human", "display_name": "Tig"}))
         self.ok(create("actor", "bot", {"kind": "agent", "display_name": "Bot", "operator": JANE}))

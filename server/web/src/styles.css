@@ -15,6 +15,7 @@
 --radius:16px;--topbar:63px;--yellow-tint:#fefaea;--red-tint:#fef4f5;--green-tint:#f1faf5;
 --page:var(--ground);--bar:var(--card);--solid:var(--card);--blur:none;--primary:var(--brand);--primary-ink:var(--brand-ink);--press:rgba(47,58,51,.1);--pm-bg:#efeafc;--ink-inverse:#ffffff;
 --radius-panel:14px;--radius-menu:12px;--radius-logo:11px;--radius-control:10px;--radius-chip:9px;--radius-item:8px;
+--tile-0:#fde3cc;--tile-1:#e3dafb;--tile-2:#fadbe7;--tile-3:#d3f0e2;--tile-row:rgba(255,255,255,.7);--tile-edge:rgba(255,255,255,.9);--pane:var(--card);--pane-edge:var(--line);--pill:var(--card);--pill-edge:var(--cut);--keycap:var(--control);--radius-tile:var(--radius);--radius-row:var(--radius-panel);--radius-bar:var(--radius);
 --shadow-card:0 1px 2px var(--shadow),0 4px 16px var(--shadow);--shadow-card-hover:0 2px 4px var(--shadow),0 10px 24px rgba(47,58,51,.09);--shadow-tab:0 1px 2px rgba(47,58,51,.14);
 --shadow-pop:0 8px 28px var(--tip-shadow);--shadow-menu:0 6px 20px var(--tip-shadow);--shadow-list:0 1px 2px var(--shadow),0 8px 28px var(--tip-shadow);--shadow-note:0 8px 24px rgba(31,45,38,.16);--shadow-pin:10px 0 10px -10px var(--tip-shadow)}
 /*
@@ -33,6 +34,7 @@
 --page:radial-gradient(circle 560px at 12% 4%,rgba(217,212,255,.9),transparent) fixed,radial-gradient(circle 520px at 64% -4%,rgba(200,240,224,.9),transparent) fixed,radial-gradient(circle 520px at 88% 86%,rgba(220,232,255,.85),transparent) fixed,radial-gradient(circle 460px at 22% 92%,rgba(237,231,255,.8),transparent) fixed,var(--ground);
 --bar:rgba(255,255,255,.75);--solid:#f8f9fc;--blur:blur(28px) saturate(180%);--press:rgba(29,29,31,.1);--pm-bg:#ece8ff;
 --radius-panel:18px;--radius-menu:16px;--radius-logo:12px;--radius-control:12px;--radius-chip:10px;--radius-item:10px;
+--tile-0:rgba(255,214,190,.6);--tile-1:rgba(222,214,255,.6);--tile-2:rgba(255,214,235,.6);--tile-3:rgba(200,240,224,.6);--tile-row:rgba(255,255,255,.62);--tile-edge:rgba(255,255,255,.9);--pane:rgba(255,255,255,.42);--pane-edge:rgba(255,255,255,.75);--pill:rgba(255,255,255,.55);--pill-edge:rgba(255,255,255,.8);--keycap:rgba(255,255,255,.8);--radius-tile:28px;--radius-row:14px;--radius-bar:22px;
 --shadow-card:inset 0 0 0 1px rgba(255,255,255,.75),inset 0 1px 0 rgba(255,255,255,.9),0 10px 30px rgba(40,40,80,.08);--shadow-card-hover:inset 0 0 0 1px rgba(255,255,255,.85),inset 0 1px 0 rgba(255,255,255,.9),0 14px 36px rgba(40,40,80,.12);--shadow-tab:0 1px 3px rgba(40,40,80,.12);
 --shadow-pop:0 18px 50px rgba(40,40,80,.2);--shadow-menu:0 12px 36px rgba(40,40,80,.18);--shadow-list:inset 0 0 0 1px rgba(255,255,255,.8),0 18px 50px rgba(40,40,80,.18);--shadow-note:0 18px 50px rgba(40,40,80,.18);--shadow-pin:10px 0 10px -10px rgba(40,40,80,.12)}
 html{scrollbar-gutter:stable}
@@ -923,3 +925,111 @@ main.newgoal{padding-bottom:84px}
 .wiside{margin:0}
 .wiside dd{margin:0}
 .wiside .pvalue.late{color:var(--red-ink)}
+
+/* Tiles (SPEC.md §8.2, rules T1 to T9): the tiles on the left in the canvas grid, Needs you on the right. */
+.tilesleft{display:flex;flex-direction:column;min-width:0}
+.tilegrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:16px;height:calc(100vh - 260px);min-height:480px}
+.tilegrid.many{height:auto;min-height:0;grid-template-rows:repeat(3,200px);grid-auto-rows:200px}
+.otile{min-width:0;min-height:0;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;overflow:hidden;padding:16px;border-radius:var(--radius-tile);border:1px solid var(--tile-edge);box-shadow:var(--shadow-card);backdrop-filter:var(--blur)}
+.tile-c0{background:var(--tile-0)}.tile-c1{background:var(--tile-1)}.tile-c2{background:var(--tile-2)}.tile-c3{background:var(--tile-3)}
+.otile.size-full,.otile.size-xl{padding:24px}.otile.size-l{padding:22px}
+.tiletop{display:flex;align-items:center;gap:8px}
+.tiletop h2{margin:0;flex:1;min-width:0;font-size:20px;line-height:1.05;font-weight:700;letter-spacing:-.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.size-full .tiletop h2,.size-xl .tiletop h2{font-size:44px}.size-l .tiletop h2{font-size:30px}
+.tileplus{flex:none;width:40px;height:40px;box-sizing:border-box;border-radius:var(--radius-row);background:var(--keycap);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.tileplus:hover{background:var(--card)}
+.tilehealth{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:13px;line-height:1.2;font-weight:600;white-space:nowrap;min-width:0}
+.tilehealth.RED{color:var(--red-ink)}.tilehealth.YELLOW{color:var(--yellow-ink)}.tilehealth.GREEN{color:var(--green-ink)}
+.tilehealth .muted{font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.tilerow{display:flex;align-items:flex-start;gap:8px;padding:9px 12px;border-radius:var(--radius-row);background:var(--tile-row);border:1px solid var(--tile-edge);color:var(--ink);text-decoration:none;flex:none}
+.tilerow:hover{background:var(--card)}
+.tilerow.over{visibility:hidden}
+.tilerow.lit{background:var(--hover)}
+.tilerow.lit.RED{box-shadow:inset 3px 0 0 var(--red)}.tilerow.lit.YELLOW{box-shadow:inset 3px 0 0 var(--yellow)}.tilerow.lit.GREEN{box-shadow:inset 3px 0 0 var(--green)}
+.tilemark{display:flex;align-items:center;height:18px;flex:none}
+.tilemark .hdot{width:11px;height:11px}
+.tilemark .hword{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
+.tilebody{flex:1;min-width:0;display:flex;flex-direction:column}
+.tilesum{font-size:14px;font-weight:600;line-height:1.3}
+.tilestatus{font-size:12px;line-height:1.2;color:var(--mute);margin-top:2px}
+.tilestatus.late{color:var(--red-ink)}
+.tilewhen{display:flex;align-items:center;gap:5px;font-size:12px;line-height:1.2;color:var(--mute);margin-top:3px;white-space:nowrap}
+.tilewhen b{font-weight:600}
+.dtmark{width:9px;height:9px;border-radius:50%;box-sizing:border-box;flex:none;background:var(--ink);border:2px solid var(--ink)}
+.dtmark.Ambition{background:var(--ambition);border-color:var(--ambition)}
+.dtmark.Fantasy{background:var(--card);border-color:var(--fantasy)}
+.dtmark.Promotion-Milestone{border-radius:1px;transform:rotate(45deg) scale(.85)}
+.tilenone{margin:12px 0}
+/* Needs you: one column for the signed-in person. */
+.needsyou{display:flex;flex-direction:column;gap:8px;min-width:0;box-sizing:border-box;padding:20px;border-radius:var(--radius-tile);background:var(--pane);border:1px solid var(--pane-edge);box-shadow:var(--shadow-card);backdrop-filter:var(--blur)}
+.nyhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.nyhead h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}
+.nyhead h3{margin:0;font-size:16px;font-weight:700;letter-spacing:-.01em}
+.nyhead .small{font-size:13px}
+.nyagents{margin-top:4px}
+.needsyou .note{margin:0}
+.nycard{display:flex;flex-direction:column;gap:7px;padding:12px;border-radius:var(--radius-panel);background:var(--tile-row);border:1px solid var(--tile-edge)}
+.nygoal{margin:0;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--fantasy-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nytext{margin:0;font-size:14px;line-height:1.35;font-weight:500}
+.btn.nygo{height:34px;justify-content:center;font-size:13px;border-radius:var(--radius-control);text-decoration:none}
+.nyagent{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:var(--radius-control);background:var(--tile-row);color:var(--ink);font-size:14px;text-decoration:none}
+.nyagent:hover{background:var(--card)}
+.nyagent svg{flex:none}
+.nytitle{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nylink{font-size:12px;font-weight:600;color:var(--fantasy-ink);white-space:nowrap}
+/* With the default skin, Tiles draws inside the board, under the cards, like the other views. */
+.tilesin{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.tilesin .tilegrid{height:600px;min-height:0}
+.tilesin .tilegrid.many{height:auto}
+/* With the glass skin, Tiles is the whole page: the header and tiles on the left, Needs you on the right, the bottom bar under both. */
+main.tilespage{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:24px;align-items:start;padding:24px 24px 100px 56px}
+.tilespage .needsyou{position:sticky;top:24px;height:calc(100vh - 124px);overflow:auto}
+.tilehead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-top:8px;margin:0 0 26px}
+.tiledate{margin:0;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.tilehead h1{margin:6px 0 0;font-size:40px;line-height:1.05;font-weight:700;letter-spacing:-.03em}
+.tileline{margin:6px 0 0;font-size:15px;color:var(--mute)}
+.tileacts{display:flex;align-items:center;gap:8px;flex:none}
+.tileacts .counts{display:flex;gap:8px;margin:0}
+.tileacts .count{margin:0;height:30px;padding:0 10px;gap:4px;border-radius:var(--radius-row);background:var(--keycap);border:1px solid var(--line);font-size:12px;font-weight:600}
+.tileacts .count .cnum,.tileacts .count .cmean{font-size:12px;font-weight:600}
+.tileacts .count .cnum{order:2}
+.tileacts .count .hdot{width:11px;height:11px}
+.tileacts .count:nth-child(1){color:var(--red-ink)}.tileacts .count:nth-child(2){color:var(--yellow-ink)}.tileacts .count:nth-child(3){color:var(--green-ink)}
+.tileacts .count.on{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.btn.tilenew{height:36px;padding:0 14px;gap:8px;font-size:14px;font-weight:600;border-radius:var(--radius-control);text-decoration:none}
+.tilespage .notinview{margin-top:16px}
+/* The bottom bar (glass skin): fixed under every page, in place of the top bar. */
+.bottombar{position:fixed;left:24px;right:24px;bottom:20px;z-index:50;height:60px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:0 12px 0 10px;border-radius:var(--radius-bar);background:var(--pane);border:1px solid var(--pane-edge);box-shadow:var(--shadow-pop);backdrop-filter:var(--blur)}
+:root[data-skin="glass"] main:not(.tilespage){padding-bottom:110px}
+.wsname{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px 0 6px;box-sizing:border-box;border-radius:var(--radius-row);border:1px solid var(--pill-edge);background:var(--pill);font-size:14px;font-weight:600;white-space:nowrap;min-width:0;flex:none}
+.wsmark{width:28px;height:28px;border-radius:50%;background:var(--primary);color:var(--primary-ink);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
+.wsword{overflow:hidden;text-overflow:ellipsis}
+.findwrap{flex:1;min-width:0;display:flex;justify-content:center}
+.search.find{flex:0 1 560px;width:auto;margin:0;height:40px;gap:10px;padding:0 14px;border-radius:var(--radius-row);border:1px solid var(--pill-edge);background:var(--pill)}
+.search.find input{font:400 14px var(--font)}
+.search.find input::placeholder{color:var(--mute)}
+.findkeys{font:600 12px var(--font);color:var(--mute);background:var(--keycap);border-radius:7px;padding:3px 7px;flex:none}
+.barmenu{position:relative;flex:none}
+.barset{width:40px;height:40px;box-sizing:border-box;border-radius:var(--radius-row);border:1px solid var(--pill-edge);background:var(--pill);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.barset:hover{background:var(--card)}
+.ctxmenu.upmenu{position:absolute;bottom:calc(100% + 10px);right:0;top:auto;left:auto;min-width:200px}
+@media (pointer:coarse){.tileplus,.barset{width:44px;height:44px}.btn.nygo,.nyagent,.search.find,.wsname,.btn.tilenew,.tileacts .count{min-height:44px}}
+/* Phone: one column. Needs you first, then the tiles, all one size. The bottom bar stays fixed. */
+.phone main.tilespage{display:flex;flex-direction:column;gap:16px;padding:16px 16px 100px}
+.phone .tilespage .tilesleft{display:contents}
+.phone .tilehead{order:0;flex-direction:column;align-items:flex-start;margin:0}
+.phone .tilehead h1{font-size:30px}
+.phone .tileacts{flex-wrap:wrap}
+.phone .tilespage .needsyou{order:1;position:static;height:auto;overflow:visible}
+.phone .tilegrid,.phone .tilegrid.many{order:2;display:flex;flex-direction:column;gap:12px;height:auto;min-height:0}
+.phone .tilespage .notinview{order:3}
+.phone .otile,.phone .otile.size-full,.phone .otile.size-xl,.phone .otile.size-l{padding:16px;overflow:visible}
+.phone .otile .tiletop h2{font-size:22px}
+.phone .tilesin{display:flex;flex-direction:column}
+.phone .tilesin .needsyou{order:-1}
+.phone .tileplus,.phone .barset{width:44px;height:44px}
+.phone .btn.nygo,.phone .nyagent,.phone .tileacts .count,.phone .btn.tilenew{min-height:44px}
+.phone .bottombar{left:8px;right:8px;bottom:8px;gap:8px;padding:0 8px}
+.phone .wsword,.phone .findkeys{display:none}
+.phone .wsname{padding:0 6px}
+.phone .search.find{height:44px;margin:0;flex:1 1 auto}

@@ -60,8 +60,9 @@ const CHECK_DELAY = 400;
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export function NewGoal({ parent, viewName }: { parent?: string; viewName: string }) {
-  const [options] = useJson<FormOptions>("/api/options");
+export function NewGoal({ parent, unit, viewName }: { parent?: string; unit?: string; viewName: string }) {
+  // A tile's + names its org unit (SPEC.md §8.2, Tiles). The server refuses an org unit that does not exist.
+  const [options] = useJson<FormOptions>(unit ? `/api/options?unit=${encodeURIComponent(unit)}` : "/api/options");
   // NF9: from a parent, the form says which goal it is under and shows the date it takes.
   const [under] = useJson<GoalPageResponse>(parent ? `/api/goals/${encodeURIComponent(parent)}` : "/api/options");
   const back = (

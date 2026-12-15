@@ -13,7 +13,7 @@ FIXTURE = Path(__file__).resolve().parents[1] / "web" / "fixtures" / "priorities
 
 def run(body: str) -> object:
     """Run an ES module that imports the model as `m` and the seed fixture as `api`, and return what it prints as JSON."""
-    imports = "".join(f'import * as {name} from "{(MODEL / f"{name}.ts").as_uri()}";\n' for name in ("query", "filter", "timeline", "calendar", "popover", "labels", "scroll", "route", "goalpage", "commands", "newgoal", "markdown", "arrange"))
+    imports = "".join(f'import * as {name} from "{(MODEL / f"{name}.ts").as_uri()}";\n' for name in ("query", "filter", "timeline", "calendar", "popover", "labels", "scroll", "route", "goalpage", "commands", "newgoal", "markdown", "arrange", "tiles"))
     script = f"""{imports}
 import {{ readFileSync }} from "node:fs";
 const api = JSON.parse(readFileSync({json.dumps(str(FIXTURE))}, "utf-8"));
@@ -79,6 +79,14 @@ class QueryTests(unittest.TestCase):
 
     def test_search_is_trimmed_to_100_characters(self) -> None:
         self.assertEqual(run('return query.parseScreen("?q=" + "x".repeat(150) + "%20").q.length;'), 100)
+
+    def test_tiles_is_a_fourth_view_in_the_address(self) -> None:
+        self.assertEqual(run('return [query.parseScreen("?view=tiles").view, query.screenQuery({ zoom: "weeks", view: "tiles" })];'), ["tiles", "?view=tiles"])
+
+    def test_home_view_is_the_view_with_no_query(self) -> None:
+        # The owner setting home_view names the view Home opens in when the address names none (SPEC.md §12).
+        got = run('return [query.parseScreen("", "tiles").view, query.parseScreen("?view=timeline", "tiles").view, query.screenQuery({ zoom: "weeks", view: "tiles" }, "tiles"), query.screenQuery({ zoom: "weeks", view: "timeline" }, "tiles")];')
+        self.assertEqual(got, ["tiles", "timeline", "", "?view=timeline"])
 
 
 def titles(rows: object) -> list:
@@ -951,6 +959,128 @@ class RouteTests(unittest.TestCase):
     def test_a_goal_link_and_the_back_link(self) -> None:
         self.assertEqual(run('return [route.goalPath("XW-0003"), route.newGoalPath(), route.newGoalPath("XW-0003"), route.backPath("?view=list&health=RED"), route.backPath("")];'), ["/goals/XW-0003", "/goals/new", "/goals/new?parent=XW-0003", "/?view=list&health=RED", "/"])
 
+    def test_new_goal_in_an_org_unit_has_its_own_address(self) -> None:
+        # A tile's + opens New goal with that org unit set (SPEC.md §8.2, Tiles).
+        got = run('return [route.newGoalPath(undefined, "design"), (() => { const u = new URL(route.newGoalPath(undefined, "design"), "http://x"); return route.parseRoute(u.pathname, u.search); })()];')
+        self.assertEqual(got, ["/goals/new?unit=design", {"page": "new", "unit": "design"}])
+
+
+def tile(id: str, goals: list, owner: str | None = "tig") -> dict:
+    return {"id": id, "name": id.title(), "owner": {"id": owner, "name": owner.title()} if owner else None, "goals": goals}
+
+
+def goal(id: str, number: int | None = None, health: str | None = "GREEN", **more: object) -> dict:
+    g = {"id": id, "version": 1, "summary": f"Goal {id}", "owner": {"id": "tig", "name": "Tig"}, "state": "In Progress", "health": health, "dates": [], "started": "2026-10-01", "counted": number is not None, "children": [], **more}
+    if number is not None:
+        g["number"] = number
+    return g
+
+
+class TileTests(unittest.TestCase):
+    """The Tiles view (SPEC.md §8.2): bigger tile, bigger priority."""
+
+    def layout(self, tiles: list) -> list:
+        return run(f"return tiles.tileLayout({json.dumps(tiles)}).map((t) => [t.tile.id, t.size]);")  # type: ignore[return-value]
+
+    def test_one_unit_fills_the_board(self) -> None:
+        self.assertEqual(self.layout([tile("root", [goal("A", 1)])]), [["root", "full"]])
+
+    def test_two_units_the_better_ranked_is_larger(self) -> None:
+        self.assertEqual(self.layout([tile("design", [goal("B", 3)]), tile("eng", [goal("A", 1)])]), [["eng", "xl"], ["design", "l"]])
+
+    def test_four_units_follow_the_canvas_grid(self) -> None:
+        got = run(f"""return tiles.tileLayout({json.dumps([tile("sales", [goal("D", 7)]), tile("eng", [goal("A", 1)]), tile("finance", [goal("C", 5)]), tile("design", [goal("B", 2)])])}).map((t) => [t.tile.id, t.size, t.column, t.row]);""")
+        self.assertEqual(got, [["eng", "xl", "1 / span 2", "1 / span 3"], ["design", "l", "3 / span 2", "1 / span 2"], ["finance", "s", "3", "3"], ["sales", "s", "4", "3"]])
+
+    def test_from_five_up_the_tiles_after_the_fourth_are_one_size(self) -> None:
+        units = [tile(f"u{i}", [goal(f"G{i}", i)]) for i in range(6, 0, -1)]
+        self.assertEqual(self.layout(units), [["u1", "xl"], ["u2", "l"], ["u3", "s"], ["u4", "s"], ["u5", "s"], ["u6", "s"]])
+
+    def test_a_unit_with_no_numbered_goal_comes_last(self) -> None:
+        # Units with no number keep the server's order, which is by name.
+        got = self.layout([tile("admin", [goal("X")]), tile("blank", []), tile("eng", [goal("A", 4)])])
+        self.assertEqual(got, [["eng", "xl"], ["admin", "l"], ["blank", "s"]])
+
+    def test_a_tile_lists_its_numbered_goals_first_in_rank_order(self) -> None:
+        got = run(f"""return tiles.tileGoals({json.dumps([goal("Z"), goal("B", 5), goal("A", 2), goal("Y")])}).map((g) => g.id);""")
+        self.assertEqual(got, ["A", "B", "Z", "Y"])
+
+    def test_the_status_line_is_the_first_step_then_the_slip_then_the_pull_requests(self) -> None:
+        ptg = {"text": "Fix the login timeout", "owner": {"id": "tig", "name": "Tig"}, "date": "2026-10-29"}
+        slip = [{"date": "2026-10-10", "kind": "Committed", "slipDays": 13}]
+        got = run(f"""return [
+          tiles.statusLine({{ ptg: {json.dumps(ptg)}, dates: {json.dumps(slip)}, pullRequests: 2 }}),
+          tiles.statusLine({{ dates: {json.dumps(slip)}, pullRequests: 2 }}),
+          tiles.statusLine({{ dates: [], pullRequests: 2 }}),
+          tiles.statusLine({{ dates: [], pullRequests: 1 }}),
+          tiles.statusLine({{ dates: [] }}) ?? null,
+        ];""")
+        self.assertEqual(got, ["Fix the login timeout", "slip 13 days", "2 pull requests", "1 pull request", None])
+
+    def test_a_row_shows_its_own_date_with_its_date_type(self) -> None:
+        got = run("""return [
+          tiles.tileDate([{ date: "2026-11-01", kind: "Promotion Milestone" }, { date: "2027-01-15", kind: "Ambition" }]),
+          tiles.tileDate([{ date: "2026-12-01", kind: "Committed" }]),
+          tiles.tileDate([]) ?? null,
+        ];""")
+        self.assertEqual(got, [{"date": "2027-01-15", "kind": "Ambition"}, {"date": "2026-12-01", "kind": "Committed"}, None])
+
+    def test_a_tile_shows_its_worst_health(self) -> None:
+        got = run(f"""return [tiles.worstHealth({json.dumps([goal("A", 1, "GREEN"), goal("B", 2, "YELLOW")])}), tiles.worstHealth({json.dumps([goal("A", 1, "RED"), goal("B", 2, "YELLOW")])}), tiles.worstHealth({json.dumps([goal("A", None, None)])})];""")
+        self.assertEqual(got, ["YELLOW", "RED", None])
+
+    def test_the_counts_count_what_the_tiles_count(self) -> None:
+        got = run(f"""return tiles.tileCounts({json.dumps([tile("a", [goal("A", 1, "RED"), goal("B", None, "RED")]), tile("b", [goal("C", 2, "GREEN"), goal("D", 3, "GREEN")])])});""")
+        self.assertEqual(got, {"RED": 1, "YELLOW": 0, "GREEN": 2})
+
+    def test_a_filter_keeps_the_tiles_with_a_match(self) -> None:
+        units = [tile("eng", [goal("A", 1, "RED"), goal("B", 2, "GREEN")]), tile("design", [goal("C", 3, "GREEN")])]
+        got = run(f"""const t = {json.dumps(units)};
+          const ids = (list) => list.map((x) => [x.id, x.goals.map((g) => g.id)]);
+          return [ids(tiles.filterTiles(t, {{ health: "RED" }})), ids(tiles.filterTiles(t, {{ q: "goal c" }})), ids(tiles.filterTiles(t, {{}}))];""")
+        self.assertEqual(got, [[["eng", ["A"]]], [["design", ["C"]]], [["eng", ["A", "B"]], ["design", ["C"]]]])
+
+
+class NeedsYouTests(unittest.TestCase):
+    """Needs you (SPEC.md §8.2, Tiles): each row names the goal, says the one thing to do, and links to where it is done."""
+
+    ROWS = [
+        {"kind": "promotion", "goal": {"id": "XW-0016", "summary": "Brand refresh milestone"}, "date": "2026-10-27", "days": 4},
+        {"kind": "late", "goal": {"id": "XW-0014", "summary": "New onboarding"}, "item": {"id": "XW-0020", "title": "Write the welcome copy", "due_date": "2026-10-20"}},
+        {"kind": "slip", "goal": {"id": "XW-0015", "summary": "Close the books"}, "date": "2026-10-15", "dateKind": "Committed", "days": 8},
+        {"kind": "slip", "goal": {"id": "XW-0013", "summary": "Pages load fast"}, "date": "2026-10-10", "dateKind": "Committed", "days": 13},
+        {"kind": "ptg", "goal": {"id": "XW-0018", "summary": "Hire a designer"}, "health": "YELLOW"},
+        {"kind": "ptg", "goal": {"id": "XW-0019", "summary": "Ship the pilot"}, "health": "RED"},
+    ]
+
+    def test_rows_come_worst_first(self) -> None:
+        got = run(f"return tiles.needsYouRows({json.dumps(self.ROWS)}, '2026-10-23').map((r) => r.goal.id);")
+        self.assertEqual(got, ["XW-0019", "XW-0018", "XW-0013", "XW-0015", "XW-0014", "XW-0016"])
+
+    def test_each_row_says_one_thing_and_links_to_where_it_is_done(self) -> None:
+        got = run(f"return tiles.needsYouRows({json.dumps(self.ROWS)}, '2026-10-23').map((r) => [r.text, r.action, r.to]);")
+        self.assertEqual(got, [
+            ["Off track with no Path to Green. Write one.", "Open goal", "/goals/XW-0019"],
+            ["At risk with no Path to Green. Write one.", "Open goal", "/goals/XW-0018"],
+            ["slip 13 days past Committed Oct 10. Change the date or close the goal.", "Open goal", "/goals/XW-0013"],
+            ["slip 8 days past Committed Oct 15. Change the date or close the goal.", "Open goal", "/goals/XW-0015"],
+            ["Work item Write the welcome copy was due Oct 20. Close it or move its date.", "Open work item", "/work/XW-0020"],
+            ["Promotion Milestone due Oct 27, in 4 days. Close it or move its date.", "Open goal", "/goals/XW-0016"],
+        ])
+
+    def test_a_promotion_milestone_due_today_says_today(self) -> None:
+        row = {"kind": "promotion", "goal": {"id": "XW-0016", "summary": "M"}, "date": "2026-10-23", "days": 0}
+        self.assertEqual(run(f"return tiles.needsYouRows([{json.dumps(row)}], '2026-10-23')[0].text;"), "Promotion Milestone due today. Close it or move its date.")
+
+    def test_agent_rows_name_their_first_github_link(self) -> None:
+        agents = [
+            {"item": {"id": "XW-0021", "title": "Speed up the list", "links": ["https://github.com/tig/goalie/issues/221"], "owner": "builder"}, "goal": {"id": "XW-0013", "summary": "Pages"}, "agent": {"id": "builder", "name": "Builder"}},
+            {"item": {"id": "XW-0020", "title": "Fix login timeout", "links": ["https://github.com/tig/goalie/pull/214"], "owner": "builder"}, "goal": {"id": "XW-0012", "summary": "Pilot"}, "agent": {"id": "builder", "name": "Builder"}},
+            {"item": {"id": "XW-0022", "title": "Match receipts", "links": None, "owner": "builder"}, "goal": {"id": "XW-0015", "summary": "Books"}, "agent": {"id": "builder", "name": "Builder"}},
+        ]
+        got = run(f"return tiles.agentRows({json.dumps(agents)}, ['tig/goalie']).map((r) => [r.title, r.link ?? null, r.to]);")
+        self.assertEqual(got, [["Fix login timeout", "goalie#214", "/work/XW-0020"], ["Match receipts", None, "/work/XW-0022"], ["Speed up the list", "goalie#221", "/work/XW-0021"]])
+
 
 
 class NewGoalV2Tests(unittest.TestCase):
@@ -1240,9 +1370,13 @@ class GitHubPageTests(unittest.TestCase):
         self.assertNotIn("font", rule)
         item = css.split(".ctxmenu [role=menuitem]{", 1)[1].split("}", 1)[0]
         self.assertIn("box-sizing:border-box", item)
-        self.assertIn("button.current?.focus()", app)
-        menu = app.split("function OwnerMenu", 1)[1].split("function TopBar", 1)[0]
-        self.assertIn('kind: "actor", id: actor.id, label: actor.name', menu)
+        owner = app.split("function OwnerMenu", 1)[1].split("function TopBar", 1)[0]
+        self.assertIn('kind: "actor", id: actor.id, label: actor.name', owner)
+        # The owner menu and the glass bottom bar's Menu share PopMenu in parts.tsx, which holds the keys.
+        self.assertIn("<PopMenu name={actor.name}", owner)
+        parts = (MODEL.parent / "parts.tsx").read_text(encoding="utf-8")
+        menu = parts.split("export function PopMenu", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("button.current?.focus()", menu)
         tab = menu.split('if (e.key === "Tab")', 1)
         self.assertEqual(len(tab), 2)
         handler = tab[1].split("}", 1)[0]

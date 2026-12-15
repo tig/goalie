@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ApiError, ApiGoal, GoalPageResponse, GoalsResponse, Health, PrioritiesResponse } from "../../src/api.ts";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ApiError, ApiGoal, ApiTile, GoalPageResponse, GoalsResponse, Health, PrioritiesResponse } from "../../src/api.ts";
 import { monthYear } from "../../src/dates.ts";
 import { labelSizers, rangeLabel } from "./model/labels.ts";
 import { calendarMonth } from "./model/calendar.ts";
 import { filterPriorities, isFiltering, notInView } from "./model/filter.ts";
-import { ZOOM_ORDER, type View } from "./model/query.ts";
+import { parseScreen, screenQuery, ZOOM_ORDER, type Screen, type View } from "./model/query.ts";
+import { filterTiles } from "./model/tiles.ts";
+import { NeedsYou, TilesBoard, TilesHeader } from "./TilesView.tsx";
 import { moveFrom, timelineWindow } from "./model/timeline.ts";
 import { fieldsBatch } from "./model/commands.ts";
 import { arrangeBatch, moveFields, quarterOf, type Spot } from "./model/arrange.ts";
@@ -12,20 +14,20 @@ import { getJson, postCommands, useJson } from "./data.ts";
 import { Cards, HealthCounts } from "./Cards.tsx";
 import { CalendarView } from "./CalendarView.tsx";
 import { ListView } from "./ListView.tsx";
-import { Avatar, avatarStyle, BRAND } from "./parts.tsx";
+import { Avatar, avatarStyle, BRAND, PopMenu } from "./parts.tsx";
 import { Search } from "./Search.tsx";
 import { TimelineView } from "./TimelineView.tsx";
-import { useDismiss, usePhone, useScreen } from "./useScreen.ts";
+import { usePhone, useScreen } from "./useScreen.ts";
 import { GoalPage } from "./GoalPage.tsx";
 import { NewGoal } from "./NewGoal.tsx";
 import { WorkItemPage } from "./WorkItemPage.tsx";
 import { WorkPage } from "./WorkPage.tsx";
 import { MyGoalsPage, NotInView } from "./MyGoalsPage.tsx";
 import { GitHubPage } from "./GitHubPage.tsx";
-import { Feedback } from "./Feedback.tsx";
-import { encodeFocus, FEEDBACK_CHROME } from "./model/feedback.ts";
+import { Feedback, openFeedback } from "./Feedback.tsx";
+import { encodeFocus } from "./model/feedback.ts";
 import { backPath, MY_GOALS_PATH, newGoalPath, workPath } from "./model/route.ts";
-import { homeSearch, Link, rememberHome, useRoute } from "./router.tsx";
+import { homeSearch, Link, navigate, rememberHome, useRoute } from "./router.tsx";
 
 /**
  * The Home screen (ADR 0010). It reads GET /api/priorities once and draws it. It holds no rule and writes nothing.
@@ -63,32 +65,98 @@ function TopTabs() {
 /** Github... on the GOALIE owner's avatar. It opens the GitHub page. Anyone else keeps the name tooltip. Tab closes the menu from the avatar. */
 function OwnerMenu({ actor }: { actor: PrioritiesResponse["me"] }) {
   const route = useRoute();
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLSpanElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const close = useCallback((reason?: "escape" | "pointer") => {
-    // The feedback menu is newer, so its Escape runs after this one. Ignore the key while that menu is open.
-    if (reason === "escape" && document.querySelector(`${FEEDBACK_CHROME}[role=menu]`)) return;
-    if (reason === "escape") button.current?.focus();
-    setOpen(false);
-  }, []);
-  useDismiss(open, [box], close);
-  useEffect(() => {
-    if (open) box.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-  }, [open]);
   return (
-    <span className="me" ref={box}>
-      <button ref={button} type="button" className="av" style={avatarStyle(actor.id)} data-focus={encodeFocus({ kind: "actor", id: actor.id, label: actor.name })} aria-label={actor.name} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        {actor.name.slice(0, 1)}
-      </button>
-      {open && (
-        <div className="ctxmenu usermenu" role="menu" aria-label={actor.name} onKeyDown={(e) => { if (e.key === "Tab") { button.current?.focus(); close(); } }}>
-          <Link to="/github" role="menuitem" aria-current={route.page === "github" ? "page" : undefined} onClick={close}>
+    <PopMenu name={actor.name} wrapClass="me" buttonClass="av" buttonStyle={avatarStyle(actor.id)} focus={encodeFocus({ kind: "actor", id: actor.id, label: actor.name })} menuClass="usermenu" menuLabel={actor.name} button={actor.name.slice(0, 1)}>
+      <Link to="/github" role="menuitem" aria-current={route.page === "github" ? "page" : undefined}>
+        Github...
+      </Link>
+    </PopMenu>
+  );
+}
+
+/** The skin the server set on :root before the first paint (SPEC.md §12). With glass, the bottom bar takes the top bar's place on every page. */
+const GLASS = document.documentElement.dataset.skin === "glass";
+
+const GEAR = (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>
+);
+
+/**
+ * The bottom bar (glass skin): the Workspace name, the find field, and Menu. The find field is Search goals: it filters Home, and on another page it opens Home with the text.
+ * Cmd K and Ctrl K put focus in it. Before the first read, it holds only the app name and Menu with Feedback.
+ */
+function BottomBar({ data }: { data?: PrioritiesResponse }) {
+  const route = useRoute();
+  const find = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k" && find.current) {
+        e.preventDefault();
+        find.current.focus();
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
+  const home = data?.homeView ?? "timeline";
+  const onHome = route.page === "home";
+  const screen = parseScreen(onHome ? location.search : homeSearch(), home);
+  // HOME-19: while you keep typing on Home the address is replaced, so Back does not step through each letter.
+  const go = (values: Partial<Screen>, typing: boolean) => navigate(`/${screenQuery(parseScreen(screenQuery({ ...screen, ...values }, home), home), home)}`, typing && onHome);
+  const name = data?.org.name ?? BRAND.app;
+  return (
+    <footer className="bottombar">
+      <span className="wsname">
+        <span className="wsmark" aria-hidden="true">
+          {name.slice(0, 1)}
+        </span>
+        <span className="wsword">{name}</span>
+      </span>
+      <div className="findwrap">{data && <Search className="find" q={screen.q} health={screen.health} placeholder="Find, do, or ask" keys="⌘ K" inputRef={find} onSearch={(q) => go({ q }, Boolean(screen.q) === Boolean(q.replace(/\s+/g, " ").trim()))} onClear={() => go({ health: undefined, q: undefined }, false)} />}</div>
+      <Feedback bare />
+      <PopMenu name="Menu" wrapClass="barmenu" buttonClass="barset" menuClass="upmenu" menuLabel="Menu" button={GEAR}>
+        {data && (
+          <>
+            <Link to={backPath(onHome ? location.search : homeSearch())} role="menuitem" aria-current={onHome ? "page" : undefined}>
+              Home
+            </Link>
+            {(["timeline", "list", "calendar"] as const).map((view) => (
+              <Link key={view} to={`/${screenQuery({ ...screen, view }, home)}`} role="menuitem" aria-current={onHome && screen.view === view ? "page" : undefined}>
+                {VIEW_LABELS[view]}
+              </Link>
+            ))}
+            <Link to={MY_GOALS_PATH} role="menuitem" aria-current={route.page === "mine" ? "page" : undefined}>
+              My goals
+            </Link>
+            <Link to={workPath()} role="menuitem" aria-current={route.page === "work" || route.page === "workitem" ? "page" : undefined}>
+              Work items
+            </Link>
+            <Link to={newGoalPath()} role="menuitem" aria-current={route.page === "new" ? "page" : undefined}>
+              New goal
+            </Link>
+          </>
+        )}
+        <button
+          type="button"
+          role="menuitem"
+          onClick={(e) => {
+            // Focus goes back to Menu when the dialog closes.
+            const back = e.currentTarget.closest(".barmenu")?.querySelector(".barset") ?? null;
+            openFeedback(back);
+          }}
+        >
+          Feedback
+        </button>
+        {data?.goalieOwner && (
+          <Link to="/github" role="menuitem" aria-current={route.page === "github" ? "page" : undefined}>
             Github...
           </Link>
-        </div>
-      )}
-    </span>
+        )}
+      </PopMenu>
+    </footer>
   );
 }
 
@@ -175,7 +243,7 @@ export function App() {
   if (loaded.state === "ok") return <Pages data={loaded.data} reload={() => setRound((n) => n + 1)} />;
   return (
     <>
-      <TopBar />
+      {GLASS ? <BottomBar /> : <TopBar />}
       {loaded.state === "loading" ? (
         <Skeleton />
       ) : (
@@ -187,14 +255,14 @@ export function App() {
   );
 }
 
-const VIEW_LABELS: Record<View, string> = { timeline: "Timeline", list: "List", calendar: "Calendar" };
+const VIEW_LABELS: Record<View, string> = { timeline: "Timeline", list: "List", calendar: "Calendar", tiles: "Tiles" };
 
 /** The page the URL names. Home stays the data source for every page until the goal API lands. */
 function Pages({ data, reload }: { data: PrioritiesResponse; reload: () => void }) {
   const route = useRoute();
   return (
     <>
-      <TopBar data={data} />
+      {!GLASS && <TopBar data={data} />}
       {route.page === "goal" ? (
         <GoalPage goalKey={route.key} viewName={data.view.name} />
       ) : route.page === "workitem" ? (
@@ -202,7 +270,7 @@ function Pages({ data, reload }: { data: PrioritiesResponse; reload: () => void 
       ) : route.page === "work" ? (
         <WorkPage data={data} owner={route.owner} />
       ) : route.page === "new" ? (
-        <NewGoal key={route.parent ?? ""} parent={route.parent} viewName={data.view.name} />
+        <NewGoal key={route.parent ?? route.unit ?? ""} parent={route.parent} unit={route.unit} viewName={data.view.name} />
       ) : route.page === "mine" ? (
         <MyGoalsPage />
       ) : route.page === "github" ? (
@@ -210,12 +278,13 @@ function Pages({ data, reload }: { data: PrioritiesResponse; reload: () => void 
       ) : (
         <Home data={data} reload={reload} />
       )}
+      {GLASS && <BottomBar data={data} />}
     </>
   );
 }
 
 function Home({ data, reload }: { data: PrioritiesResponse; reload: () => void }) {
-  const [screen, change] = useScreen();
+  const [screen, change] = useScreen(data.homeView);
   rememberHome(location.search);
   const [hot, setHot] = useState<Health | undefined>();
   const [home, setHome] = useState(0);
@@ -288,6 +357,23 @@ function Home({ data, reload }: { data: PrioritiesResponse; reload: () => void }
     change({ from: undefined });
     setHome((n) => n + 1);
   };
+  const tiles = filterTiles(data.tiles, filter);
+  const onHealth = (health: Exclude<Health, null> | undefined) => change({ health });
+  const board = <TilesBoard tiles={tiles} today={data.today} lit={{ selected: screen.health, hot }} filtering={filtering} />;
+
+  // The Tiles view with the glass skin is drawn as Chelsea drew it: no cards, no toolbar, the tiles on the left and Needs you on the right (SPEC.md §8.2).
+  if (GLASS && view === "tiles") {
+    return (
+      <main className="tilespage">
+        <div className="tilesleft">
+          <TilesHeader data={data} filter={filter} onHealth={onHealth} onHot={setHot} />
+          {board}
+          {screen.q && <SearchHits q={screen.q} data={data} tiles={tiles} />}
+        </div>
+        <NeedsYou />
+      </main>
+    );
+  }
 
   return (
     <>
@@ -313,7 +399,8 @@ function Home({ data, reload }: { data: PrioritiesResponse; reload: () => void }
             </span>
             {/* When one row does not fit, a break puts the search box and the right cluster together on a second row (rule 25b). */}
             <span className="tbreak" aria-hidden="true" />
-            {search}
+            {/* With glass, the bottom bar's find field is the search (SPEC.md §8.2). */}
+            {!GLASS && search}
             <span className="tright">
               {view === "timeline" && (
                 <span className="pgroup zoom">
@@ -321,7 +408,7 @@ function Home({ data, reload }: { data: PrioritiesResponse; reload: () => void }
                   {zoomStep(zoomAt - 1, "Zoom in", "+")}
                 </span>
               )}
-              {view !== "list" && (
+              {(view === "timeline" || view === "calendar") && (
                 <nav className="range" aria-label={view === "calendar" ? "Month" : "Timeline"}>
                   <span className="pgroup">
                     <button type="button" className="gbtn" aria-label="Earlier" onClick={() => step(-1)}>
@@ -349,17 +436,25 @@ function Home({ data, reload }: { data: PrioritiesResponse; reload: () => void }
           {view === "timeline" && <TimelineView {...tree} window={window} home={home} onRange={setRange} />}
           {view === "list" && <ListView {...tree} columns={data.view.columns} />}
           {view === "calendar" && <CalendarView month={month} today={data.today} none={filtering && !funded.length && !backlog.length} filtering={filtering} selected={screen.health} hot={hot} />}
+          {view === "tiles" && (
+            <div className="tilesin">
+              <div className="tilesleft">{board}</div>
+              <NeedsYou />
+            </div>
+          )}
         </section>
-        {screen.q && <SearchHits q={screen.q} data={data} />}
+        {screen.q && <SearchHits q={screen.q} data={data} tiles={view === "tiles" ? tiles : undefined} />}
       </main>
     </>
   );
 }
 
 /** #71: search reads every goal. The hits Home does not draw, such as a closed goal, are listed under the board. */
-function SearchHits({ q, data }: { q: string; data: PrioritiesResponse }) {
+function SearchHits({ q, data, tiles }: { q: string; data: PrioritiesResponse; tiles?: ApiTile[] }) {
   const [loaded] = useJson<GoalsResponse>(`/api/goals?q=${encodeURIComponent(q)}`);
   if (loaded.state !== "ok") return null;
+  // On Tiles a tile draws its top goals only, so a sub-goal that matches is listed here.
+  if (tiles) return <NotInView name="Tiles" hits={notInView(loaded.data.goals, tiles.map((t) => ({ id: t.id, version: 0, rank: 0, title: t.name, period: "", cut_line: false, goals: t.goals.map((g) => ({ ...g, children: [] })) })))} />;
   return <NotInView name={data.view.name} hits={notInView(loaded.data.goals, [...data.funded, ...data.backlog], data.unprioritized ?? [])} />;
 }
 

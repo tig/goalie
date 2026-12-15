@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { ActorRef, GitHubRefResponse, Health } from "../../src/api.ts";
 import { placePopover, popoverWidth } from "./model/popover.ts";
 import { useDismiss } from "./useScreen.ts";
-import { encodeFocus } from "./model/feedback.ts";
+import { encodeFocus, FEEDBACK_CHROME } from "./model/feedback.ts";
 import { canonicalRefUrl, githubIssues, markdown, refLabel, refStateWord, refTitle, titleParts, type Block, type Inline, type RefFound } from "./model/markdown.ts";
 import { getJson } from "./data.ts";
 
@@ -205,6 +205,61 @@ export function HealthDot({ health, word = true }: { health: Health; word?: bool
       {/* "beside": the word is written next to the mark already, so the mark adds no hidden text (no "On track On track"). */}
       {word === "beside" ? null : word && health ? <span className={`hword ${health}${word === "shown" ? " shown" : ""}`}>{healthWord(health)}</span> : <Hidden>{health ? healthWord(health) : "no health"}</Hidden>}
     </>
+  );
+}
+
+/**
+ * A button and the menu it opens (TOP-09): the owner menu on the avatar, and the Menu at the right of the bottom bar.
+ * The first item takes focus when it opens. Arrow keys, Home, and End move between items. It closes on Escape, on a click outside, and on Tab. Escape and Tab put focus back on the button.
+ */
+export function PopMenu({ name, wrapClass, buttonClass, buttonStyle, focus, menuClass, menuLabel, button: face, children }: { name: string; wrapClass: string; buttonClass: string; buttonStyle?: CSSProperties; focus?: string; menuClass: string; menuLabel: string; button: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = useCallback((reason?: "escape" | "pointer") => {
+    // The feedback menu is newer, so its Escape runs after this one. Ignore the key while that menu is open.
+    if (reason === "escape" && document.querySelector(`${FEEDBACK_CHROME}[role=menu]`)) return;
+    if (reason === "escape") button.current?.focus();
+    setOpen(false);
+  }, []);
+  useDismiss(open, [box], close);
+  useEffect(() => {
+    if (open) box.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+  }, [open]);
+  const move = (e: React.KeyboardEvent) => {
+    const items = [...(box.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to = e.key === "ArrowDown" ? (at + 1) % items.length : e.key === "ArrowUp" ? (at - 1 + items.length) % items.length : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    items[to]?.focus();
+  };
+  return (
+    <span className={wrapClass} ref={box}>
+      <button ref={button} type="button" className={buttonClass} style={buttonStyle} data-focus={focus} aria-label={name} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {face}
+      </button>
+      {open && (
+        <div
+          className={`ctxmenu ${menuClass}`}
+          role="menu"
+          aria-label={menuLabel}
+          onKeyDown={(e) => {
+            if (e.key === "Tab") {
+              button.current?.focus();
+              close();
+            } else move(e);
+          }}
+          // A press on any item closes the menu. Capture runs before a Link stops the click. The close waits for the end of the click:
+          // on a real press React draws between capture and bubble, and an item removed then never runs its own click (the browser follows the href).
+          onClickCapture={(e) => {
+            if ((e.target as Element).closest("[role=menuitem]")) setTimeout(() => setOpen(false));
+          }}
+        >
+          {children}
+        </div>
+      )}
+    </span>
   );
 }
 

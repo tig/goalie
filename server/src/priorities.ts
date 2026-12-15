@@ -73,7 +73,7 @@ export function firstStep(ptg: unknown, names: Map<string, string>): PtgStep | u
 }
 
 /** The view on `todayIso`, the org's calendar day. Event timestamps are UTC instants, read as days in `timeZone`. */
-export function prioritiesView(db: DatabaseSync, orgUnit: string, todayIso: string, timeZone: string): Omit<PrioritiesResponse, "me" | "mayRank" | "goalieOwner"> {
+export function prioritiesView(db: DatabaseSync, orgUnit: string, todayIso: string, timeZone: string): Omit<PrioritiesResponse, "me" | "mayRank" | "goalieOwner" | "homeView"> {
   const today = day(todayIso);
   const unit = read(db, "org_unit", orgUnit);
   const org = { id: orgUnit, name: (unit?.name as string) ?? orgUnit, level: (unit?.level as string) ?? "" };
@@ -152,6 +152,48 @@ export function prioritiesView(db: DatabaseSync, orgUnit: string, todayIso: stri
     nextPromotion = { milestone: milestone.id as string, date, days: daysBetween(todayIso, date), goal: goal.id as string, summary: goal.summary as string };
   }
 
+  // The Tiles view (SPEC.md §8.2). A tile is an org unit directly under this one; a goal of a unit further down is on its ancestor's tile.
+  const units = readAll(db, "org_unit");
+  const tileOf = new Map<string, string>();
+  const under = (id: string, tile: string, seen: Set<string>) => {
+    for (const u of units.filter((x) => x.parent === id && !seen.has(x.id as string))) {
+      seen.add(u.id as string);
+      tileOf.set(u.id as string, tile);
+      under(u.id as string, tile, seen);
+    }
+  };
+  const childUnits = units.filter((u) => u.parent === orgUnit).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  for (const u of childUnits) {
+    tileOf.set(u.id as string, u.id as string);
+    under(u.id as string, u.id as string, new Set([orgUnit, u.id as string]));
+  }
+  const open = (g: Row) => (select.state as readonly unknown[]).includes(g.state);
+  // A goal is a top goal of its tile when its parent is on no goal of that tile.
+  const onTile = (g: Row) => (typeof g.org_unit === "string" ? tileOf.get(g.org_unit) : undefined);
+  const tileTops = [...goals.values()].filter((g) => open(g) && onTile(g) !== undefined && !(typeof g.parent === "string" && goals.get(g.parent) && open(goals.get(g.parent) as Row) && onTile(goals.get(g.parent) as Row) === onTile(g)));
+  // One numbered list: each Priority in rank order, with this unit's goals as Home draws them, then the goals of units under it that serve it, by key.
+  const fundedIds = new Set(funded.map((p) => p.id));
+  const numbered = rows.flatMap((p) => [...p.goals, ...tileTops.filter((g) => g.priority === p.id).sort((a, b) => String(a.id).localeCompare(String(b.id))).map((g) => goalOf(g, fundedIds.has(p.id)))]);
+  const numberOf = new Map(numbered.map((g, i) => [g.id, i + 1]));
+  const tileGoal = (g: ApiGoal) => (numberOf.has(g.id) ? { ...g, number: numberOf.get(g.id) } : g);
+  const ownGoals = [...funded, ...backlog].flatMap((p) => p.goals).concat(unprioritized).map(tileGoal);
+  const ownerOf = (u: Row | undefined) => (typeof u?.owner === "string" ? actor(u.owner) : null);
+  const tiles = [
+    ...(childUnits.length === 0 || ownGoals.length > 0 ? [{ id: org.id, name: org.name, owner: ownerOf(unit), goals: ownGoals }] : []),
+    ...childUnits.map((u) => ({
+      id: u.id as string,
+      name: u.name as string,
+      owner: ownerOf(u),
+      goals: tileTops
+        .filter((g) => onTile(g) === u.id)
+        .sort((a, b) => String(a.id).localeCompare(String(b.id)))
+        .map((g) => {
+          const built = numbered.find((n) => n.id === g.id) ?? goalOf(g, false);
+          return tileGoal({ ...built, children: [] });
+        }),
+    })),
+  ];
+
   return {
     org,
     today: todayIso,
@@ -166,5 +208,6 @@ export function prioritiesView(db: DatabaseSync, orgUnit: string, todayIso: stri
       drafts,
       ...(nextPromotion ? { nextPromotion } : {}),
     },
+    tiles,
   };
 }
